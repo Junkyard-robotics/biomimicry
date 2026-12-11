@@ -330,6 +330,31 @@ def against_truth(project: Project, truth_dir: Path, book: Book) -> None:
                      detail=f"median {np.median(vals):.2f}; over 10 deg: { {k: v for k, v in axis_err.items() if v > 10} }")  # fmt: skip
         book.numbers["axis_error_deg"] = axis_err
         book.numbers["axis_plane_error_deg"] = plane_err
+        # What the axis fit is given: the rotation of each two-axis link relative to its parent, from
+        # step 2, against the true one. An axis moves by about ten times this error when the smaller
+        # of the two ranges is 10 to 15 degrees (docs/verification.md), so the number is reported
+        # next to the axis error to tell a poor fit from poor input.
+        link_ids = [l.id for l in subject.links]
+        rv = motion["link_rotation"]
+        given = {}
+        for link in subject.links:
+            if link.parent is None or truth["joint_types"].get(link.joint) != "universal":
+                continue
+            if f"rot__{link.id}" not in T or f"rot__{link.parent}" not in T:
+                continue
+            est = np.einsum(
+                "kji,kjl->kil",
+                rot.exp(rv[:, link_ids.index(link.parent)]),
+                rot.exp(rv[:, link_ids.index(link.id)]),
+            )
+            true = np.einsum("kji,kjl->kil", T[f"rot__{link.parent}"], T[f"rot__{link.id}"])
+            bone = rot.unit(rest[link.tip] - rest[link.origin])
+            r = rot.log(np.einsum("kji,kjl->kil", true, est))
+            roll = r @ bone
+            bend = r - roll[:, None] * bone
+            given[link.joint] = {"bend_rms": round(float(np.degrees(np.sqrt(np.mean(np.sum(bend**2, -1))))), 2),
+                                 "roll_rms": round(float(np.degrees(np.sqrt(np.mean(roll**2)))), 2)}  # fmt: skip
+        book.numbers["relative_rotation_error_deg"] = given
 
 
 def verify(path: Path | str) -> dict[str, Any]:

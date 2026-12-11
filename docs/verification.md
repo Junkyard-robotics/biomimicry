@@ -56,6 +56,26 @@ Two scoring choices to know about:
 - **Joint axis** is the worst axis over all correctly typed leg joints. For two-axis joints the report also
   gives the error of the plane the two axes span, which is the better-posed quantity.
 
+## Two-axis joints: why the axis gate is missed
+
+The joint-axis gate (10 degrees in calibrated mode, 15 in unsynchronised mode) is missed on shoulders and
+hips in three of the six synthetic projects, by 16 to 32 degrees. The threshold was left alone. What was
+checked:
+
+| Question | Answer | How |
+|---|---|---|
+| Is the fit wrong? | No. | Given the exact relative rotations of the known answer, it returns both axes with 0.0 degrees of error on every shoulder and hip of both subjects. |
+| Are the two axes identifiable one by one? | In principle yes, in practice only with very accurate rotations. | The true ranges are 40 to 63 degrees on one axis and 10 to 14 on the other. Smooth errors of 0.3 degrees in the rotations move the axes by 2 to 4 degrees (median); errors of 1 degree in bending and 1.5 in roll move them by 7 to 16 degrees, with single cases above 20. The error is amplified about ten times. |
+| How large are the errors of step 2? | 1.2 to 2.5 degrees in bending and 0.5 to 1.4 in roll (root mean square, multi-view sets), 4 to 5 in the single view. | Compared with the true link rotations; reported for every run as `relative_rotation_error_deg`. |
+| Is the plane of the two axes better determined than each axis? | No. | Its normal is off by 5 to 9 degrees (median) under the same errors, and by 9 to 20 in the runs that miss. |
+| Would comparing the combined rotation be a fairer gate? | It is the quantity the data determines: the rotation the joint produces is within 1 to 2.5 degrees of the true one while its axes are 16 to 32 degrees off. | Same numbers as above. |
+
+So the gate asks for something the step-2 rotations cannot give at this accuracy, and the miss says as much
+about step 2 as about step 3. Two things follow, neither done without a decision: add a gate on the
+relative rotation (a candidate threshold is 3 degrees), and keep the axis gate as the target for better
+inputs. The reported uncertainty of an axis should also grow with the amplification above; today one axis
+that is 15 degrees off is not flagged.
+
 ## Viewer checks
 
 `jy-bio view <project> --check` opens the page in a headless browser with the network off and checks: no

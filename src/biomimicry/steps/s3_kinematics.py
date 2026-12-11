@@ -17,7 +17,8 @@ from biomimicry.contracts.models import (
     ProfileSignature,
     Signatures,
 )
-from biomimicry.export import bvh, mjcf, signatures, urdf
+from biomimicry.export import bvh, glb, mjcf, signatures, urdf
+from biomimicry.export.mesh import Mesh
 from biomimicry.fit import frames, joints
 from biomimicry.fit import rotations as rot
 from biomimicry.fit.model import KinematicModel, MJoint
@@ -466,6 +467,34 @@ def run(ctx: Ctx) -> None:
     except Exception as exc:  # reported by the gate below, never hidden
         pin_err, pin_note = None, f"{type(exc).__name__}: {exc}"
     ctx.write_text("export/motion.bvh", bvh.build(model, root_pos, root_rot, q, period))
+    # joint angles over the cycle as a table: one row per sample, degrees, plus the root pose
+    heads = [
+        "phase",
+        "time_s",
+        "root_x_m",
+        "root_y_m",
+        "root_z_m",
+        "root_rx_deg",
+        "root_ry_deg",
+        "root_rz_deg",
+    ]
+    heads += [f"{j.id}:{i}_deg" for j in model.joints for i in range(len(j.axes))]
+    table = np.column_stack([np.arange(len(q)) / len(q), np.arange(len(q)) * period / len(q), root_pos,
+                             np.degrees(root_rot), np.degrees(q)])  # fmt: skip
+    ctx.write_text("export/joint_angles.csv", ",".join(heads) + "\n"
+                   + "\n".join(",".join(f"{x:.5f}" for x in row) for row in table) + "\n")  # fmt: skip
+    # the same cycle as an animated glTF: the body segments of step 1 carried by the fitted model
+    _, body = glb.read(project.path("body.glb").read_bytes())
+    Rk, pk = model.fk(root_pos, root_rot, q)
+    loop = lambda a: np.concatenate([a, a[:1]])  # noqa: E731  (close the cycle)
+    ctx.write_bytes("export/motion.glb", glb.write(
+        [{"name": n["name"], "mesh": Mesh(n["vertices"].astype(float), n["faces"].astype(int)), "color": (0.72, 0.74, 0.78),
+          "extras": n["extras"] | {"motion_provenance": str(getattr(kin_prov, "value", kin_prov))}} for n in body if n["name"] in Rk],
+        project.meta("kinematic_graph").model_dump(mode="json") | {"note": "computed motion of the fitted kinematic model, one gait cycle, looped; the root stays in place"},
+        animation={"name": "gait cycle", "times": np.arange(len(q) + 1) * period / len(q),
+                   "translation": {l: loop(pk[l] - root_pos + root_pos.mean(0)) for l in Rk},
+                   "rotation": {l: loop(Rk[l]) for l in Rk}},
+    ))  # fmt: skip
     ctx.write_model(
         "loops",
         Loops(

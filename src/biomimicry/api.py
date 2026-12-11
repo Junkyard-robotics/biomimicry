@@ -355,7 +355,7 @@ def _joints_above(model, link: str) -> list[int]:
 
 
 EXPORTS = {"mjcf": ["robot.mjcf"], "urdf": ["robot.urdf", "loops.json"], "bvh": ["export/motion.bvh"],
-           "glb": ["body.glb", "shell.glb"], "signatures": ["signatures.json"]}  # fmt: skip
+           "glb": ["body.glb", "shell.glb", "export/motion.glb"], "obj": ["export/body.obj"], "csv": ["export/joint_angles.csv"], "signatures": ["signatures.json"]}  # fmt: skip
 
 
 def export(path: Path | str, kind: str, out: Path | str | None = None) -> dict[str, Any]:

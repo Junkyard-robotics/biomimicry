@@ -12,8 +12,8 @@ measurement.
 - An offline showcase page per project (1.6 to 1.8 MB), with the headless checks passing: no network
   request, no console error, every panel number equal to the project files (430 on `synth_dog-c`), badges on every selected part,
   hash unchanged by shell modes, tour runs.
-- 36 tests, including the thirteen invariants.
-- The dog example folder, which reports `missing_data` (see section 5).
+- 45 tests, including the thirteen invariants (the rerun invariant is relaxed after the motion step, see section 5).
+- The dog example on filmed footage: runs to the end and misses seven gates (see section 5).
 
 ## 2. Results
 
@@ -77,16 +77,19 @@ is not in these figures: the synthetic examples do not use the detector.
 
 ## 5. Blocked or not done
 
-- **Dog example**: no result. A first trial on three short passes (working machine only, nothing of it
-  published) got through detection and cycles and missed four gates at the skeleton and motion steps;
-  the detector marks no wrist or hock. Numbers and causes in `docs/BLOCKED.md`, section 2.
+- **Dog example**: three short left-side passes run through step 3 and the showcase with `--past-gates`.
+  Seven gates are missed, three of them blocking (rigid-skeleton residual 0.055 against 0.05, foot paths
+  0.105 against 0.05, replay 0.0042 against 0.001). Shoulders and hips are placed by inference because
+  the detector marks elbow, carpus and paw. Every gate and the causes: `docs/BLOCKED.md`, section 1.
+- **Byte-identical reruns** hold up to the motion step only (`docs/BLOCKED.md`, section 4).
+- **Two-axis joints**: cause of the missed axis gate in `docs/verification.md`; threshold unchanged.
 - **Detector on rendered clips** (second synthetic variant): not in the automatic run; the smoke test on
   Apple Silicon passed on MPS and CPU (`docs/decisions/auto.md`, items 3 and 4).
 - **Film of the tour**: `jy-bio view --film` and `make film` exist; no film is committed.
-- **Similarity scan (V8)**: nothing to scan against, since no third-party repository was studied for v1.
+- **Similarity scan (V8)**: not run. Two study sessions took place after the build (a keypoint detector, run but its source not read; a viewer project, read); no code here was written from either before the viewer changes of this round, which were written from a list of differences in behaviour.
 
 ## 6. Automatic decisions
 
-All 26 are in `docs/decisions/auto.md` with how to undo each. The ones most worth a second opinion:
+All 40 are in `docs/decisions/auto.md` with how to undo each. The ones most worth a second opinion:
 8 (mode A scoring), 9 (model-selection settings), 10 (contact timing method), 12 (kinematic replay),
 21 (joint-axis gate kept as is), 23 (steps 2 and 3 in one pull request).

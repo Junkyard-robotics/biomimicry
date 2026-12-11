@@ -41,11 +41,13 @@
   <main id="stage"><canvas id="gl"></canvas>
     <div id="hud"><div id="scalebar"><i></i><span></span></div><div id="target"></div></div>
     <div id="caption"></div>
+    <button id="tour-chip" title="Stop the tour and take over">guided tour · click to take over</button>
+    <div id="keys">space play / pause · 1 2 3 stage · o h g e shell on / hidden / ghost / exploded</div>
     <div id="split-labels"><span></span><span></span></div>
   </main>
   <aside id="right">
     <section id="summary"></section>
-    <section id="selection"><h3>Selection</h3><p class="muted">Click a joint, a link or a cover.</p></section>
+    <section id="selection"><h3>Selection</h3><select id="pick" aria-label="Select a part by id"></select><div id="locks"></div><div id="sel-body"></div></section>
   </aside>
   <footer id="bottom">
     <div id="transport">

@@ -76,13 +76,16 @@ SHOTS = [
 ]
 
 
-def _lookup(project: Project, src: str) -> Any:
+def _lookup(project: Project, src: str, cache: dict[str, Any] | None = None) -> Any:
     name, _, path = src.partition("#")
-    data = (
-        io.read_yaml(project.path(name))
-        if name.endswith(".yaml")
-        else io.read_json(project.path(name))
-    )
+    cache = {} if cache is None else cache
+    if name not in cache:
+        cache[name] = (
+            io.read_yaml(project.path(name))
+            if name.endswith(".yaml")
+            else io.read_json(project.path(name))
+        )
+    data = cache[name]
     for part in path.split("."):
         data = data[int(part)] if isinstance(data, list) else data[part]
     return data
@@ -138,6 +141,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
         )
         # every number on a panel equals the value in the project files
         wrong, seen, unbadged = [], 0, 0
+        held: dict[str, Any] = {}  # project files read once for the comparison
         targets = (
             [(None, None)]
             + [("joint", j) for j in ids["joints"]]
@@ -153,7 +157,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             for r in rows:
                 seen += 1
                 try:
-                    value = float(_lookup(project, r["src"]))
+                    value = float(_lookup(project, r["src"], held))
                 except (KeyError, IndexError, TypeError, ValueError):
                     wrong.append(f"{r['src']}: not in the project files")
                     continue
@@ -204,6 +208,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             project.hash() == before and page.evaluate("window.viewer.hash") == before,
             before,
         )
+        _dof_lock(project, page, before, shots_dir, artefacts, add)
         # the tour runs to the end
         duration = float(page.evaluate("window.viewer.tourDuration"))
         for t in [duration * i / 12 for i in range(13)]:
@@ -221,6 +226,68 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
         "warnings": warnings
         + [f"viewer check failed: {c['id']} ({c['detail']})" for c in checks if not c["ok"]],
     }
+
+
+def _dof_lock(project: Project, page, before: str, shots_dir: Path, artefacts: list, add) -> None:
+    """Lock one coordinate, step the phase: it holds, another one moves, the project is untouched."""
+    if not page.evaluate("window.viewer.ids.coordinates.length"):
+        add("dof_lock", True, "not applicable: this project has no kinematic model to lock")
+        return
+    phases = [0.2, 0.35, 0.6, 0.85]
+
+    def angles(phase: float) -> dict[str, float]:
+        page.evaluate("p => window.viewer.setState({phase: p})", phase)
+        return page.evaluate("window.viewer.coordinates()")
+
+    page.evaluate("window.viewer.setState({stage: 3, playing: false, selected: null, locks: {}})")
+    free = [angles(p) for p in phases]
+    moving = [c for c in free[0] if max(f[c] for f in free) - min(f[c] for f in free) > 0.5]
+    if len(moving) < 2:
+        add("dof_lock", False, f"{len(moving)} coordinates move over the cycle, two are needed")
+        return
+    locked, other = moving[0], moving[1]
+    page.evaluate("([p, c]) => window.viewer.setState({phase: p, locks: {[c]: true}})", [phases[0], locked])  # fmt: skip
+    joint = locked.rsplit(":", 1)[0]
+    page.evaluate("j => window.viewer.select('joint', j)", joint)
+    stated = page.evaluate("window.viewer.getState().locks")
+    marked = page.evaluate(
+        "c => !!document.querySelector(`[data-lock=\"${c}\"]:checked`) && !!document.querySelector('#locks #release')"
+        " && /not the model/.test(document.getElementById('selection').textContent)",
+        locked,
+    )
+    path = shots_dir / "stage3_dof_lock.png"
+    page.evaluate("window.viewer.setState({phase: 0.6, shell: 'ghost'})")
+    page.evaluate("document.querySelector('[data-lock]').scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(250)
+    page.screenshot(path=str(path))
+    artefacts.append(str(path))
+    during = [angles(p) for p in phases]
+    drift = max(abs(d[locked] - free[0][locked]) for d in during)
+    moved = max(abs(d[other] - during[0][other]) for d in during)
+    same = max(abs(d[other] - f[other]) for d, f in zip(during, free, strict=True))
+    page.evaluate("document.querySelector('#locks #release').click()")
+    after = angles(phases[2])
+    released = not page.evaluate("Object.keys(window.viewer.getState().locks).length") and (
+        abs(after[locked] - free[2][locked]) < 1e-9
+    )
+    unchanged = project.hash() == before and page.evaluate("window.viewer.hash") == before
+    page.evaluate("window.viewer.setState({selected: null, shell: 'on'})")
+    ok = (
+        list(stated) == [locked]
+        and marked
+        and drift < 1e-9
+        and moved > 0.5
+        and same < 1e-9
+        and released
+        and unchanged
+    )
+    add(
+        "dof_lock",
+        ok,
+        f"{locked} held within {drift:.2g} deg over {len(phases)} phases while {other} moved {moved:.1f} deg"
+        f" as fitted (difference {same:.2g}); shown on the panel: {marked}; released: {released};"
+        f" hash unchanged: {unchanged}",
+    )
 
 
 def film(page_path: Path, out: Path, progress=lambda _m: None, fps: int = 20) -> Path:

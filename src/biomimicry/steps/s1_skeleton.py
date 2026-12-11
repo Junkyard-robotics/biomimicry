@@ -248,6 +248,16 @@ def run(ctx: Ctx) -> None:
         nodes.append({"name": link.id, "mesh": mesh.capsule(a, b, r), "color": (0.72, 0.74, 0.78),
                       "extras": {"link": link.id, "kind": "body_segment", "radius_m": r, "provenance": radii[link.id].provenance}})  # fmt: skip
     ctx.write_bytes("body.glb", glb.write(nodes, project.meta("body").model_dump(mode="json")))
+    # the same segments in the rest pose as one OBJ (metres, x forward, y left, z up), one group per link
+    lines, offset = ["# Junkyard Biomimicry: estimated body segments, rest pose, metres, z up"], 1
+    for link, node in zip(subject.links, nodes, strict=True):
+        shift = c_rest if link.parent is None else rest_m[link.origin]
+        v = node["mesh"].vertices + shift
+        lines.append(f"g {link.id}")
+        lines += [f"v {x:.5f} {y:.5f} {z:.5f}" for x, y, z in v]
+        lines += [f"f {a + offset} {b + offset} {c + offset}" for a, b, c in node["mesh"].faces]
+        offset += len(v)
+    ctx.write_text("export/body.obj", "\n".join(lines) + "\n")
 
     # -- gates ----------------------------------------------------------------------------
     unaccounted = [k for k in template.keypoints if k not in rest_m and k not in subject.absent]
