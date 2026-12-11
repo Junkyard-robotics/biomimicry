@@ -82,12 +82,43 @@ def estimate_period(signals: np.ndarray, min_frames: float = 6.0) -> tuple[float
         lo = max(lo, int(below[0]))
     peaks = [i for i in range(max(lo, 1), hi - 1) if acf[i] >= acf[i - 1] and acf[i] > acf[i + 1]]
     if not peaks:
-        return float("nan"), 0.0
+        return short_clip_period(x, max(lo, 1))
     best = max(acf[i] for i in peaks)
     i = next(i for i in peaks if acf[i] >= 0.85 * best)
     denom = acf[i - 1] - 2 * acf[i] + acf[i + 1]
     shift = 0.5 * (acf[i - 1] - acf[i + 1]) / denom if abs(denom) > 1e-12 else 0.0
     return float(i + shift), float(min(1.0, acf[i]))
+
+
+def short_clip_period(x: np.ndarray, lo: int, min_overlap: float = 0.2) -> tuple[float, float]:
+    """Period of a clip shorter than two cycles, from how well it repeats itself after a lag.
+
+    The autocorrelation needs two periods. Here the clip is compared with itself shifted by every
+    lag that still leaves ``min_overlap`` of it in common; the mismatch is divided by the energy of
+    the two overlapping parts, so it is 0 for an exact repeat and near 1 for unrelated motion.
+    """
+    n = len(x)
+    hi = int(np.floor(n * (1.0 - min_overlap)))
+    if hi - lo < 3:
+        return float("nan"), 0.0
+    lags = np.arange(lo, hi + 1)
+    d = np.ones(len(lags))
+    for k, lag in enumerate(lags):
+        a, b = x[:-lag], x[lag:]
+        a, b = a - a.mean(0), b - b.mean(0)  # each part about its own mean: drift does not count
+        energy = float(np.sum(a * a) + np.sum(b * b))
+        if energy > 1e-12:
+            d[k] = float(np.sum((b - a) ** 2)) / energy
+    dips = [k for k in range(1, len(d) - 1) if d[k] <= d[k - 1] and d[k] < d[k + 1]]
+    if not dips:
+        return float("nan"), 0.0
+    best = min(d[k] for k in dips)
+    if best > 0.5:  # the clip does not repeat itself
+        return float("nan"), 0.0
+    k = next(k for k in dips if d[k] <= best + 0.1)
+    denom = d[k - 1] - 2 * d[k] + d[k + 1]
+    shift = 0.5 * (d[k - 1] - d[k + 1]) / denom if abs(denom) > 1e-12 else 0.0
+    return float(lags[k] + shift), float(max(0.0, 1.0 - d[k]))
 
 
 def phase_track(signals: np.ndarray, period_frames: float) -> np.ndarray:
@@ -176,16 +207,25 @@ class Cycle:
 def resample_cycles(
     tracks: np.ndarray, conf: np.ndarray, phase: np.ndarray, samples: int, max_gap: int = 5
 ):
-    """Every complete cycle of ``tracks`` (F, J, D) on ``samples`` phase steps."""
+    """Every complete cycle of ``tracks`` (F, J, D) on ``samples`` phase steps.
+
+    A clip that covers one cycle or more but no complete one between two anchors (a short pass)
+    gives a single cycle read from its first period, wrapped so that sample 0 is still phase 0.
+    """
     first, last = int(np.ceil(phase[0] - 1e-9)), int(np.floor(phase[-1] + 1e-9))
     F, J, D = tracks.shape
     frames = np.arange(F)
     count = max(0, last - first)
+    wrapped = count == 0 and phase[-1] - phase[0] >= 1.0
+    if wrapped:
+        count = 1
     stack = np.full((count, samples, J, D), np.nan)
     weight = np.zeros((count, samples, J))
     if count == 0:
         return stack, weight
     target = first + (np.arange(count)[:, None] + np.arange(samples)[None] / samples)
+    if wrapped:
+        target = phase[0] + np.mod(np.arange(samples)[None] / samples - phase[0], 1.0)
     at = np.interp(target.reshape(-1), phase, frames)  # fractional frame of every sample
     for j in range(J):
         ok = np.isfinite(tracks[:, j]).all(-1) & (conf[:, j] > 0)

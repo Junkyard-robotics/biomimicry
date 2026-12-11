@@ -68,18 +68,18 @@ is not in these figures: the synthetic examples do not use the detector.
 3. **`dog-b` joint types** 11 of 12: one shoulder fitted as a hinge (threshold 0.90, so one more miss fails).
 4. **Mode A** position error is 3.5 % and 7.5 % of body length: depth comes from the template. Mode A joint
    types are scored against what a side view can show (see `docs/verification.md`).
-5. **Byte-identical reruns** held in 8 of 8 repeated runs after pinning linear algebra to one thread and
-   dropping the parameters of degenerate candidate models; before that, 2 of 6 runs differed in the last
-   digits. Identity across machines (macOS against the Linux runner) is not claimed: tests compare golden
-   numbers with a tolerance there.
-6. **The showcase**: look at ghost and exploded modes, the provenance badges (everything is `synthetic`
-   in these examples, by design), the alternative-model menu on a shoulder, and the contact sheets.
-7. **Covers** are concept geometry; the pairs that still overlap over the motion are listed in `shell.json` and highlighted.
+5. **Byte-identical reruns.** First, 2 of 6 runs differed in the last digits; pinning linear algebra to one
+   thread and dropping the parameters of degenerate candidate models gave 8 of 8 identical. After
+   publication one more run differed: an axis and its opposite on a joint that barely moves. The sign of
+   the starting directions is now fixed (decision 26); 16 of 16 further reruns were identical and the gate
+   values did not move. Identity across machines (macOS against the Linux runner) is not claimed: tests
+   compare golden numbers with a tolerance there.
 
 ## 5. Blocked or not done
 
-- **Dog example**: no result. See `docs/BLOCKED.md`. The gates that only real footage exercises (scale
-  against a hand measurement, reprojection on filmed views, detector quality) are untested on real data.
+- **Dog example**: no result. A first trial on three short passes (working machine only, nothing of it
+  published) got through detection and cycles and missed four gates at the skeleton and motion steps;
+  the detector marks no wrist or hock. Numbers and causes in `docs/BLOCKED.md`, section 2.
 - **Detector on rendered clips** (second synthetic variant): not in the automatic run; the smoke test on
   Apple Silicon passed on MPS and CPU (`docs/decisions/auto.md`, items 3 and 4).
 - **Film of the tour**: `jy-bio view --film` and `make film` exist; no film is committed.
@@ -87,6 +87,6 @@ is not in these figures: the synthetic examples do not use the detector.
 
 ## 6. Automatic decisions
 
-All 24 are in `docs/decisions/auto.md` with how to undo each. The ones most worth a second opinion:
+All 26 are in `docs/decisions/auto.md` with how to undo each. The ones most worth a second opinion:
 8 (mode A scoring), 9 (model-selection settings), 10 (contact timing method), 12 (kinematic replay),
 21 (joint-axis gate kept as is), 23 (steps 2 and 3 in one pull request).
