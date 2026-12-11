@@ -22,7 +22,7 @@ def test_schemas_are_current():
 
 
 def test_project_without_media_reports_missing_data(tmp_path):
-    code, made = call("init", str(tmp_path / "p"), "--media", str(ROOT / "examples" / "dog"))
+    code, made = call("init", str(tmp_path / "p"), "--media", str(tmp_path / "empty"))
     assert made["status"] == "missing_data"
     code, ran = call("run", str(tmp_path / "p"))
     assert ran["status"] == "missing_data" and code != 0

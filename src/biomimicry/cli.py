@@ -87,6 +87,29 @@ def init(name: Annotated[Path, typer.Argument(help="Folder of the new project.")
 
 
 @app.command()
+def clips(
+    project: ProjectArg,
+    raw: Annotated[list[Path], typer.Option("--raw", help="Raw input videos.")],
+    more_raw: Annotated[list[Path] | None, typer.Argument(help="Additional raw videos.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Extract steady walking passes and mask the handler in shareable copies."""
+    from biomimicry.capture import clips as workflow
+
+    result = _guard(
+        lambda: workflow.run(project, [*raw, *(more_raw or [])], _progress(as_json)), as_json
+    )
+    _finish(
+        result,
+        as_json,
+        lambda r: typer.echo(
+            f"side_left: {r['counts']['side_left']}; side_right: {r['counts']['side_right']}; "
+            f"review clips: {r['review_clips']}\n{r['report']}"
+        ),
+    )
+
+
+@app.command()
 def run(project: ProjectArg, until: Annotated[str | None, typer.Option(help="Last step to run, e.g. s3.")] = None,
         mode: Annotated[str | None, typer.Option(help="Set the capture mode first: auto, A, B or C.")] = None,
         force: Annotated[bool, typer.Option(help="Rerun steps even when their inputs did not change.")] = False, as_json: Json = False) -> None:  # fmt: skip

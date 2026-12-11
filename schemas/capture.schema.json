@@ -48,6 +48,13 @@
         "origin": {
           "$ref": "#/$defs/Origin"
         },
+        "passes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Passes",
+          "type": "array"
+        },
         "provenance": {
           "$ref": "#/$defs/Provenance"
         },

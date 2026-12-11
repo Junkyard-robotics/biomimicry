@@ -51,6 +51,8 @@ def init(path: Path | str, subject: str = "quadruped", media: Path | str | None 
             requirements = io.read_yaml(media_dir / "requirements.yaml")
     elif media_dir.exists():
         for clip in sorted(p for p in media_dir.rglob("*") if p.suffix.lower() in VIDEO):
+            if {"raw", "clips", ".clip-cache"} & set(clip.relative_to(media_dir).parts[:-1]):
+                continue
             stem = clip.stem.lower()
             label = next(
                 (v for v in sorted(VIEW_LABELS, key=len, reverse=True) if v in stem),

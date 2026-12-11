@@ -38,23 +38,21 @@ def run_example(
                                "primary": primary, "set_title": next((s.get("title") for s in info.get("capture_sets", []) if s["id"] == capture_set), None),
                                "description": info.get("description", "").strip()}  # fmt: skip
         start = time.time()
-        made = api.init(
+        api.init(
             project,
             subject=info["subject_class"],
             media=example,
             capture_set=capture_set,
             force=True,
         )
-        if made["status"] == "missing_data":
-            ran = api.run(project)
+        ran = api.run(project)
+        if ran["status"] == "missing_data":
             row.update(status="missing_data", blocking=[], missed=[], view=None, seconds=round(time.time() - start, 1),
-                       note=info.get("waiting_for") or "the media of this example has not arrived", run_status=ran["status"])  # fmt: skip
+                       note=info.get("waiting_for") or "this example is waiting for capture inputs", run_status=ran["status"])  # fmt: skip
             rows.append(row)
             say(f"{name}: missing_data ({row['note']})")
             continue
-        ran = api.run(project)
-        if find_spec("biomimicry.verify"):
-            api.verify(project)
+        api.verify(project)
         report = io.read_json(project / "report.json")
         steps = {s["step"]: s for s in report["steps"]}
         row.update(

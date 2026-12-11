@@ -102,3 +102,31 @@ alternatives:
   - {id: scapula_fixed, description: "Shoulder centre fixed on the trunk", prior: 0.7, selected: true}
   - {id: scapula_sliding, description: "Shoulder centre slides on the rib cage (not fitted in v1)", prior: 0.3, selected: false}
 defaults: {}           # overrides of step parameters for this class
+
+clips:
+  shoulder_height_fraction: 0.80  # approximate withers height / full standing silhouette
+  thresholds:
+    detector_class: dog
+    detect_every: 3
+    detector_floor: 0.08
+    subject_confidence: 0.32
+    person_confidence: 0.20
+    track_gap_s: 0.25
+    tracking_distance: 0.45
+    min_track_s: 0.25
+    margin: 0.03
+    moving_box_lengths_s: 0.25
+    motion_smoothing_s: 0.19
+    min_pass_s: 0.45
+    end_trim_s: 0.4
+    speed_deviation: 0.20
+    min_cycles: 2
+    period_s: [0.48, 1.25]
+    min_periodicity: 0.20
+    max_occlusion: 0.15
+    max_height_change: 0.10
+    max_length_change: 0.10
+    head_change: 0.06
+    foreground_threshold: 22
+    privacy_padding: 0.15
+    relaxation: 0.05

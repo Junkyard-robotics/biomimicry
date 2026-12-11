@@ -1,13 +1,26 @@
 schema_version: '1.0'
 name: dog
 title: Dog walking (first real example)
-description: 'A dog filmed walking from the side, with extra views. The folder is ready; the clips have not been
-  added yet, so every step reports missing data and nothing is substituted.
-
-  '
+description: A dog filmed walking from both sides, with repeated unsynchronised walking passes.
 subject_class: quadruped
 detector: auto
 primary: null
 capture_sets: []
-status: missing_data
-waiting_for: a filmed side view and the extra views, with their owner, licence and origin (see media/README.md)
+waiting_for: declared footage rights and keypoints for the filmed passes
+clip_inputs:
+  'WhatsApp Video 2026-12-11 at 3.08.07 PM.mp4': {sequence: sequence_1, rotation_ccw: 90}
+  'WhatsApp Video 2026-12-11 at 3.08.12 PM.mp4': {sequence: sequence_2}
+  sequence_1.mp4: {rotation_ccw: 90}
+clip_reviews:
+  sequence_1:
+    reject:
+      - [67, 156, "Visual review: sustained backward head turn and irregular steps"]
+    previews:
+      - frames: [3745, 3806]
+        note: Forward profile with visible fore and hind paws.
+      - frames: [5155, 5222]
+        note: Forward profile with clear paw movement through the middle of the pass.
+  sequence_2:
+    previews:
+      - frames: [155, 190]
+        note: Short portrait excerpt with a forward profile and clear footfalls.

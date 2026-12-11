@@ -205,7 +205,12 @@ class Cycle:
 
 
 def resample_cycles(
-    tracks: np.ndarray, conf: np.ndarray, phase: np.ndarray, samples: int, max_gap: int = 5
+    tracks: np.ndarray,
+    conf: np.ndarray,
+    phase: np.ndarray,
+    samples: int,
+    max_gap: int = 5,
+    excluded: np.ndarray | None = None,
 ):
     """Every complete cycle of ``tracks`` (F, J, D) on ``samples`` phase steps.
 
@@ -237,6 +242,8 @@ def resample_cycles(
             - idx[np.clip(np.searchsorted(idx, at)[:, None] + np.array([-1, 0]), 0, len(idx) - 1)]
         ).min(1)
         valid = near <= max_gap / 2 + 0.5
+        if excluded is not None:
+            valid &= ~excluded[np.rint(at).astype(int), j]
         for d in range(D):
             stack[:, :, j, d] = np.where(
                 valid, np.interp(at, idx, tracks[ok, j, d]), np.nan
@@ -351,6 +358,8 @@ def extract_cycle(
     max_gap: int = 5,
     height_fraction: float = 0.2,
     period_hint: float | None = None,
+    excluded: np.ndarray | None = None,
+    require_touchdown: bool = False,
 ) -> Cycle:
     """The canonical cycle of normalised ``tracks`` (F, J, D), phase zero at the anchor event."""
     F = len(tracks)
@@ -361,15 +370,22 @@ def extract_cycle(
             raise ValueError("no periodic motion found in the phase signals")
         period = period_hint
     phase = refine_phase(signals, phase_track(signals, period), period, samples)
-    stack, weight = resample_cycles(tracks, conf, phase, samples, max_gap)
+    stack, weight = resample_cycles(tracks, conf, phase, samples, max_gap, excluded)
     if len(stack) == 0:
         raise ValueError("the clip holds less than one complete cycle")
     mean, _, _ = average_cycles(stack, weight)
-    td, _ = touchdown_phase(mean[:, zero_idx], up, forward, height_fraction)
+    foot = mean[:, zero_idx]
+    if excluded is not None:
+        if np.isfinite(foot).all(-1).sum() < samples // 2:
+            raise ValueError("too few reference foot samples to align the pass")
+        foot = fill_gaps(np.concatenate([foot] * 3))[samples : 2 * samples]
+    td, _ = touchdown_phase(foot, up, forward, height_fraction)
+    if require_touchdown and not np.isfinite(td):
+        raise ValueError("could not find reference touchdown in the pass")
     if np.isfinite(td):
         phase = phase - (np.floor(phase[0]) + td)
         phase = phase - np.floor(phase[0])  # keep the first frame in cycle 0
-    stack, weight = resample_cycles(tracks, conf, phase, samples, max_gap)
+    stack, weight = resample_cycles(tracks, conf, phase, samples, max_gap, excluded)
     mean, spread, combined = average_cycles(stack, weight)
     return Cycle(
         mean=mean, spread=spread, weight=combined, stack=stack, stack_weight=weight, phase=phase,

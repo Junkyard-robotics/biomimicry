@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -53,27 +54,52 @@ def run(ctx: Ctx) -> None:
         value=len(sources),
         threshold=">= 1",
     )
+    grouped = defaultdict(list)
+    for source in sources:
+        grouped[source.view].append(source)
+    prepared = [s for s in sources if s.sidecar]
+    if any(s.origin != Origin.filmed or not s.public_safe for s in prepared):
+        raise ValueError("walking passes require origin filmed and a person-masked source")
+    if any(not (s.owner and s.licence) for s in prepared):
+        raise MissingData(
+            "declare footage owner and licence in requirements.yaml and regenerate the clips"
+        )
+    invalid = [
+        view
+        for view, group in grouped.items()
+        if len(group) > 1 and not all(s.sidecar for s in group)
+    ]
     incomplete = [s.file for s in sources if not (s.owner and s.licence and s.origin)]
     ctx.gate("media_declared", "Every media file has an owner, a licence and an origin", not incomplete, blocking=True,
              detail=("missing for " + ", ".join(incomplete)) if incomplete else None)  # fmt: skip
-    labels = [s.view for s in sources]
     ctx.gate(
-        "views_unique", "View labels are unique", len(set(labels)) == len(labels), blocking=True
+        "views_unique",
+        "Repeated views consist of declared walking passes",
+        not invalid,
+        blocking=True,
+        detail=", ".join(invalid) or None,
     )
     base = project.media_dir
-    detector = detectors.choose(pf.detector, base, sources[0])
+    detector = pf.detector if prepared else detectors.choose(pf.detector, base, sources[0])
+    for s in prepared:
+        detectors.masked_video(base, s)
     missing = [s.file for s in sources if not (base / s.file).exists()]
-    needs_video = detector == "superanimal_quadruped"
+    needs_video = bool(prepared) or detector == "superanimal_quadruped"
     ctx.gate("media_present", "Media files are present", not missing, blocking=needs_video,
              status=None if not missing else (Status.missing_data if needs_video else Status.failed_validation),
              detail=("missing: " + ", ".join(missing)) if missing else None)  # fmt: skip
-    if incomplete or len(set(labels)) != len(labels):
+    if incomplete or invalid or (missing and needs_video):
         return
     calibration = project.sources.calibration
     has_calibration = bool(calibration) and (base / calibration).exists()
     mode = pf.capture_mode
     if mode == "auto":
-        mode = "A" if len(sources) == 1 else ("B" if has_calibration else "C")
+        mode = (
+            "C" if prepared else ("A" if len(sources) == 1 else ("B" if has_calibration else "C"))
+        )
+    if prepared and mode != "C":
+        raise ValueError("walking passes require unsynchronised capture mode C")
+    sources = [group[0] for group in grouped.values()]
     if mode == "B" and not has_calibration:
         raise MissingData("mode B needs a calibration file named in sources.yaml")
     if mode == "A" and len(sources) != 1:
@@ -97,7 +123,8 @@ def run(ctx: Ctx) -> None:
                 return
         origin = Origin(s.origin)
         views.append(CaptureView(view=s.view, file=s.file, origin=origin, provenance=origin.provenance, azimuth_deg=az,
-                                 elevation_deg=el, factor=float(factors[origin.value]), fps=s.fps, t0_s=s.t0_s))  # fmt: skip
+                                 elevation_deg=el, factor=float(factors[origin.value]), fps=s.fps, t0_s=s.t0_s,
+                                 passes=[item.file for item in grouped[s.view]] if s.sidecar else []))  # fmt: skip
     if not any(v.origin == Origin.filmed for v in views):
         ctx.notes.append("no filmed view: every result of this project is tagged synthetic")
     ctx.numbers.update({"mode": mode, "views": [v.view for v in views], "detector": detector})

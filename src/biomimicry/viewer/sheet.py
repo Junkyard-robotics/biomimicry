@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from biomimicry.capture.cameras import Camera
+from biomimicry.capture.detectors import showcase_video
 from biomimicry.fit import rotations as rot
 from biomimicry.project import Project, io
 from biomimicry.steps.common import skeleton_subject
@@ -41,14 +42,15 @@ def sheet(project: Project, out: Path | None = None) -> Path | None:
     )
     root_idx = [names.index(k) for k in subject.root.points]
     rows = []
+    sources = {s.file: s for s in project.active_sources()}
     for view in meta.views:
         rec = next(c for c in cams.cameras if c.view == view.view)
-        kp = project.load_arrays(f"keypoints/{view.view}.npz")
         cyc = project.load_arrays(f"cycles/{view.view}.npz")
+        kp = project.load_arrays(str(cyc.get("keypoints", f"keypoints/{view.view}.npz")))
         all_names = [str(n) for n in kp["names"]]
         sel = [all_names.index(n) for n in names]
-        video = project.media_dir / view.file
-        cap = cv2.VideoCapture(str(video)) if video.exists() else None
+        video = showcase_video(project.media_dir, sources[view.file])
+        cap = cv2.VideoCapture(str(video)) if video is not None and video.exists() else None
         total = len(kp["xy"])
         frames = np.linspace(0, total - 1, COLS + 2).astype(int)[1:-1]
         size = [int(x) for x in kp["image_size"]]

@@ -28,6 +28,11 @@ class ProjectFile(Model):
 
 
 # --- requirements.yaml ------------------------------------------------------------------------
+class MediaRights(Model):
+    owner: str | None = None
+    licence: str | None = None
+
+
 class Requirements(Model):
     schema_version: str
     intended_function: str | None = None
@@ -39,6 +44,7 @@ class Requirements(Model):
         default_factory=dict, description="Dimensions of the subject, by hand or declared"
     )
     mass_kg: Q | None = None
+    media_rights: MediaRights = Field(default_factory=MediaRights)
     assumptions: list[str] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
 
@@ -59,6 +65,8 @@ class Source(Model):
     fps: float | None = None
     t0_s: float | None = Field(default=None, description="Start time on the shared timeline")
     notes: str | None = None
+    sidecar: str | None = None
+    public_safe: bool = False
 
 
 class Sources(Model):
@@ -78,6 +86,7 @@ class CaptureView(Model):
     factor: float = Field(description="Provenance factor used as fusion weight")
     fps: float | None
     t0_s: float | None
+    passes: list[str] = Field(default_factory=list)
 
 
 class Capture(Model):

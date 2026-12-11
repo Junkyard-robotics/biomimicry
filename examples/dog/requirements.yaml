@@ -8,3 +8,6 @@ known_dimensions: {}
 mass_kg: null
 assumptions: []
 unknowns: [mass, joint torque, joint limits, shoulder height, body length]
+media_rights:
+  owner: null
+  licence: null

@@ -90,12 +90,13 @@ def precomputed(base: Path, source) -> Detection:
         names = [str(n) for n in d["names"]]
         xy, conf = d["xy"].astype(float), d["confidence"].astype(float)
         detector = str(d["detector"]) if "detector" in d.files else "precomputed"
+        canonical = bool(d["canonical"]) if "canonical" in d.files else detector == "precomputed"
     fps, _, size = (
         video_info(base / source.file)
         if (base / source.file).exists()
         else (source.fps or 30.0, 0, (0, 0))
     )
-    return Detection(names, xy, conf, float(source.fps or fps), size, detector)
+    return Detection(names, xy, conf, float(source.fps or fps), size, detector, canonical=canonical)
 
 
 _DLC_SCRIPT = """
@@ -170,11 +171,38 @@ def choose(detector: str, base: Path, source) -> str:
     if detector != "auto":
         return detector
     example = base / "example.yaml"
-    if example.exists() and io.read_yaml(example).get("detector"):
-        return io.read_yaml(example)["detector"]
+    configured = io.read_yaml(example).get("detector", "auto") if example.exists() else "auto"
+    if configured != "auto":
+        return configured
     if (base / "keypoints_in" / (Path(source.file).stem + ".npz")).exists():
         return "precomputed"
     return "superanimal_quadruped"
+
+
+def masked_video(base: Path, source) -> Path:
+    """Resolve a prepared clip only inside its declared public directory."""
+    base = base.resolve()
+    public = (base / source.file).parent
+    path = (base / source.file).resolve()
+    if (
+        not source.public_safe
+        or public.name != "public"
+        or path.parent != public.resolve()
+        or not public.resolve().is_relative_to(base)
+        or public.resolve().relative_to(base).parts not in {("media", "public"), ("public",)}
+    ):
+        raise ValueError(f"pass {source.view} must use a person-masked file under public/")
+    return path
+
+
+def showcase_video(base: Path, source) -> Path | None:
+    if source.sidecar:
+        return masked_video(base, source) if source.owner and source.licence else None
+    path = (base / source.file).resolve()
+    capture_dirs = [base.resolve(), (base / "media").resolve()]
+    if any(path.is_relative_to(d / k) for d in capture_dirs for k in ("raw", "clips")):
+        return None
+    return path
 
 
 def detect(detector: str, base: Path, source, seed: int, noise_px: float, cache: Path) -> Detection:
@@ -184,7 +212,7 @@ def detect(detector: str, base: Path, source, seed: int, noise_px: float, cache:
     if name == "precomputed":
         return precomputed(base, source)
     if name == "superanimal_quadruped":
-        video = base / source.file
+        video = masked_video(base, source) if source.sidecar else base / source.file
         if not video.exists():
             raise MissingData(f"media file {source.file} is missing")
         key = io.hash_obj([io.sha256_file(video), name, "v1"]).split(":")[1][:24]
