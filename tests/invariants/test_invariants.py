@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 import re
 import shutil
@@ -10,7 +9,6 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-import numpy as np
 import pytest
 import yaml
 
@@ -168,61 +166,12 @@ def test_v6_no_subject_specific_value_in_the_code():
     )
 
 
-# Files written before the kinematics step. They are byte-identical from one run to the next.
-V7_STRICT = ("skeleton.json", "motion.json", "gait.json", "cameras.json", "capture.json", "motion.npz",
-             "body.glb", "keypoints/side_left.npz", "fused.npz")  # fmt: skip
-NUMBER = re.compile(r"-?\d+\.?\d*(?:[eE][-+]?\d+)?")
-
-
-HASH = re.compile(r"sha256:[0-9a-f]{64}")
-
-
-def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
-    """None when two outputs of the kinematics step agree apart from the last stored digit."""
-    if name.endswith(".npz"):
-        a, b = np.load(io.BytesIO(one)), np.load(io.BytesIO(two))
-        for key in a.files:
-            if key == "__meta__" or a[key].dtype.kind not in "fc":
-                continue
-            if a[key].shape != b[key].shape or not np.allclose(
-                a[key], b[key], rtol=0, atol=1e-6, equal_nan=True
-            ):
-                return f"array {key} differs by more than 1e-6"
-        return None
-    if name.endswith(".glb"):
-        from biomimicry.export import glb
-
-        (_, a), (_, b) = glb.read(one), glb.read(two)
-        if [n["name"] for n in a] != [n["name"] for n in b]:
-            return "different nodes"
-        for m, n in zip(a, b, strict=True):
-            if m["faces"].shape != n["faces"].shape or not np.array_equal(m["faces"], n["faces"]):
-                return f"faces of {m['name']} differ"
-            if m["vertices"].shape != n["vertices"].shape or not np.allclose(
-                m["vertices"], n["vertices"], rtol=0, atol=2e-5
-            ):
-                return f"vertices of {m['name']} differ by more than 2e-5 m"
-        return None
-    # a file that records the hashes of the files above differs wherever they do
-    x, y = (HASH.sub("sha256:#", t.decode()) for t in (one, two))
-    if NUMBER.sub("#", x) != NUMBER.sub("#", y):
-        return "text differs outside the numbers"
-    for u, v in zip(NUMBER.findall(x), NUMBER.findall(y), strict=True):
-        # one unit of the last printed digit, or 2e-5 relative, whichever is larger
-        digits = len(u.split(".")[1]) if "." in u and "e" not in u.lower() else 0
-        unit = 10.0**-digits if digits else 0.0
-        if u != v and abs(float(u) - float(v)) > max(1.01 * unit, 2e-5 * max(1.0, abs(float(u)))):
-            return f"{u} against {v}"
-    return None
-
-
 def test_v7_same_inputs_give_identical_bytes(project_a, tmp_path):
-    """Byte identity up to the motion step; agreement to the last stored digit after it.
+    """Two runs on the same inputs give the same bytes, in every file.
 
-    KNOWN GAP (docs/BLOCKED.md): the outputs of the kinematics step can differ in their last digit
-    between two runs, because a BLAS routine gives different rounding for different memory
-    positions of its input. Until that call is found and replaced, this test holds those files to
-    the last-digit tolerance instead of byte identity. Do not widen the tolerance.
+    The last-digit differences of the first release came from the platform's linear algebra inside a
+    library optimiser; the joint fit and the model's inverse kinematics now use ``fit/lm.py``, whose
+    sums are exactly rounded. There is no tolerance here: do not add one.
     """
     from tests_support import build
 
@@ -230,12 +179,9 @@ def test_v7_same_inputs_give_identical_bytes(project_a, tmp_path):
     names = [*JSON_FILES, "motion.npz", "kinematics.npz", "body.glb", "shell.glb", "robot.mjcf", "robot.urdf",
              "export/motion.bvh", "loops.json", "keypoints/side_left.npz", "fused.npz"]  # fmt: skip
     for name in names:
-        one, two = (project_a / name).read_bytes(), (again / name).read_bytes()
-        if one == two:
-            continue
-        assert name not in V7_STRICT, f"{name} differs between two runs"
-        why = _same_up_to_last_digit(name, one, two)
-        assert why is None, f"{name} differs between two runs beyond the last digit: {why}"
+        assert (project_a / name).read_bytes() == (again / name).read_bytes(), (
+            f"{name} differs between two runs"
+        )
 
 
 def test_v8_every_dependency_is_in_the_licence_list():

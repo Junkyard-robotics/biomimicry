@@ -67,27 +67,11 @@ base is doubtful and was left as it was.
 
 See `docs/ROADMAP.md`, "Open against the architecture".
 
-## 4. Byte-identical reruns do not hold for the outputs of the kinematics step
+## 4. Byte-identical reruns (closed)
 
-**State.** Two runs on the same inputs give byte-identical files up to and including `motion.npz`. After
-that, `kinematics.npz`, `robot.mjcf`, `robot.urdf` and sometimes the last printed digit of
-`kinematic_graph.json` and `export/motion.bvh` come out in one of two variants that differ by about 1e-9
-(metres or radians). Seen in 7 of 14 fresh command runs on macOS and once on the Linux build server.
-
-**Cause, as far as it is known.** The platform's BLAS dot product of two long vectors rounds differently
-when its input sits at an address that is a multiple of 8 but not of 16 (shown in isolation: same numbers,
-different last bit). Where an array lands in memory is not under our control, and a least-squares solve
-turns one changed bit into 1e-9. The 421 joint-model solves themselves are bit-identical between runs; the
-call that picks up the difference has not been found yet.
-
-**Tried.** One thread for linear algebra; no parameters stored for degenerate candidate models; a fixed
-sign for principal directions (these removed three other sources); the inverse-kinematics solver switched
-to one that carries its own linear algebra (no change, reverted).
-
-**In the meantime.** The invariant test asks for byte identity on every file written before the kinematics
-step and for agreement to the last stored digit (2e-5 relative on printed numbers, 1e-6 on arrays) on the
-files after it. That is weaker than the invariant, on purpose and in the open.
-
-**To close it.** Find the call (candidates: a dot product or a whole-array norm on a view inside the
-workspace and singularity measures or the replay checks), replace it with a sum that does not go through
-BLAS, and restore byte identity in the test.
+Closed on 12 December 2026. The last-digit differences came from the step computation inside the
+library optimiser used for the joint fit (its linear algebra runs on the platform's BLAS and LAPACK, which
+on Apple's Accelerate rounded differently from one process to the next: identical residuals, next iterate
+1e-14 apart). The joint fit and the model's inverse kinematics now use `fit/lm.py`, a small
+Levenberg-Marquardt whose sums are exactly rounded. Twenty fresh runs over the three capture modes gave
+identical bytes, and the invariant test asks for byte identity on every file again, with no tolerance.

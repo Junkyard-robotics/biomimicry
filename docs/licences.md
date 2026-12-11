@@ -15,9 +15,15 @@ Code in this repository is Apache-2.0 (`LICENSE`). Data, examples and documentat
 | opencv-python-headless | reading video, silhouettes, contact sheets | Apache-2.0 |
 | mujoco | loading and replaying the MJCF model | Apache-2.0 |
 | pin (Pinocchio) | loading the URDF model | BSD-2-Clause / BSD-3-Clause |
+| mink | inverse kinematics on the MuJoCo model (fixed bone lengths, stance feet) | Apache-2.0 |
+| qpsolvers, daqp (through mink) | quadratic programs of the inverse kinematics | LGPL-3.0 (qpsolvers), MIT (daqp) |
 | junkyard-robotics | motion-signature format and functions (pinned to a commit) | Apache-2.0 |
 | playwright (optional, development) | headless browser for renders, viewer checks and films | Apache-2.0 |
 | pytest, ruff, jsonschema (development) | tests, lint, schema checks | MIT |
+
+Checked on 12 December 2026 against the licence metadata and licence files of the versions pinned in
+`uv.lock` (numpy 2.4, scipy 1.17, pydantic 2.14, pyyaml 6.0, typer 0.29, opencv-python-headless 5.1,
+mujoco 4.1, pin 4.1, mink 1.4, playwright 1.66, pytest 9.2, ruff 0.17, jsonschema 4.26).
 
 ## Bundled
 
@@ -41,4 +47,4 @@ Code in this repository is Apache-2.0 (`LICENSE`). Data, examples and documentat
 | SuperAnimal-Quadruped weights | 2D keypoints on real video | research use only; downloaded by the user, never committed; every report that used them says so |
 
 The synthetic examples do not use the detector: their keypoints are projections of the known answer.
-See `docs/rebuild_register.md` for the plan to replace research-only components.
+See `docs/rights_register.md` for the plan to replace research-only components.

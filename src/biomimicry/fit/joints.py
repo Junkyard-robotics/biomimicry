@@ -22,8 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.optimize import least_squares
 
+from biomimicry.fit import lm
 from biomimicry.fit import rotations as rot
 
 DOF = {"fixed": 0, "hinge": 1, "universal": 2, "ball": 3}
@@ -167,7 +167,7 @@ def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s
             delta = np.einsum("kji,kjl->kil", A @ euler_part(ang, d) @ B, Q)
             return _whiten(delta, bone, s_bend, s_roll).ravel()
 
-        sol = least_squares(res, np.zeros(6), method="lm", max_nfev=600, xtol=1e-10, ftol=1e-10)
+        sol = lm.solve(res, np.zeros(6), max_nfev=600, xtol=1e-10, ftol=1e-10)
         return _finish(
             model, Q, rot.exp(sol.x[:3]) @ A0, B0 @ rot.exp(sol.x[3:]), bone, s_bend, s_roll
         )
