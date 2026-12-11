@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "CaptureView": {
+      "additionalProperties": false,
+      "properties": {
+        "azimuth_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Azimuth Deg"
+        },
+        "elevation_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Elevation Deg"
+        },
+        "factor": {
+          "description": "Provenance factor used as fusion weight",
+          "title": "Factor",
+          "type": "number"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "fps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fps"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "t0_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "T0 S"
+        },
+        "view": {
+          "title": "View",
+          "type": "string"
+        }
+      },
+      "required": [
+        "view",
+        "file",
+        "origin",
+        "provenance",
+        "azimuth_deg",
+        "elevation_deg",
+        "factor",
+        "fps",
+        "t0_s"
+      ],
+      "title": "CaptureView",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Origin": {
+      "enum": [
+        "filmed",
+        "ai_generated",
+        "rendered"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/capture.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "calibration": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Calibration"
+    },
+    "detector": {
+      "title": "Detector",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "mode": {
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance",
+      "description": "Weakest provenance among the views"
+    },
+    "views": {
+      "items": {
+        "$ref": "#/$defs/CaptureView"
+      },
+      "title": "Views",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "mode",
+    "detector",
+    "calibration",
+    "provenance",
+    "views"
+  ],
+  "title": "Capture",
+  "type": "object"
+}

@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "FootGait": {
+      "additionalProperties": false,
+      "properties": {
+        "duty_factor": {
+          "$ref": "#/$defs/Q"
+        },
+        "liftoff_cycle": {
+          "$ref": "#/$defs/Q"
+        },
+        "phase_offset_cycle": {
+          "$ref": "#/$defs/Q"
+        },
+        "slip_m": {
+          "$ref": "#/$defs/Q"
+        },
+        "touchdown_cycle": {
+          "$ref": "#/$defs/Q"
+        }
+      },
+      "required": [
+        "duty_factor",
+        "touchdown_cycle",
+        "liftoff_cycle",
+        "phase_offset_cycle",
+        "slip_m"
+      ],
+      "title": "FootGait",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Q": {
+      "additionalProperties": false,
+      "description": "A quantity: value, unit, where it comes from and how far to trust it.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "inputs": {
+          "description": "Views or files that contributed",
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "spread": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1-sigma spread, same unit as value",
+          "title": "Spread"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "provenance"
+      ],
+      "title": "Q",
+      "type": "object"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/gait.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "contact": {
+      "additionalProperties": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "description": "Per foot, 1 while in stance, per sample",
+      "title": "Contact",
+      "type": "object"
+    },
+    "contact_confidence": {
+      "additionalProperties": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Contact Confidence",
+      "type": "object"
+    },
+    "feet": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FootGait"
+      },
+      "title": "Feet",
+      "type": "object"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "period_s": {
+      "$ref": "#/$defs/Q"
+    },
+    "reference_foot": {
+      "title": "Reference Foot",
+      "type": "string"
+    },
+    "samples": {
+      "title": "Samples",
+      "type": "integer"
+    },
+    "speed_m_s": {
+      "$ref": "#/$defs/Q"
+    },
+    "stride_length_m": {
+      "$ref": "#/$defs/Q"
+    }
+  },
+  "required": [
+    "meta",
+    "period_s",
+    "stride_length_m",
+    "speed_m_s",
+    "reference_foot",
+    "feet",
+    "samples",
+    "contact",
+    "contact_confidence"
+  ],
+  "title": "Gait",
+  "type": "object"
+}

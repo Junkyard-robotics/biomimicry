@@ -1,0 +1,409 @@
+{
+  "$defs": {
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Q": {
+      "additionalProperties": false,
+      "description": "A quantity: value, unit, where it comes from and how far to trust it.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "inputs": {
+          "description": "Views or files that contributed",
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "spread": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1-sigma spread, same unit as value",
+          "title": "Spread"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "provenance"
+      ],
+      "title": "Q",
+      "type": "object"
+    },
+    "SkeletonJoint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "link": {
+          "description": "Link the keypoint is rigidly attached to",
+          "title": "Link",
+          "type": "string"
+        },
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "rest_position_m": {
+          "$ref": "#/$defs/Q",
+          "description": "Rest pose in the root frame"
+        }
+      },
+      "required": [
+        "id",
+        "link",
+        "present",
+        "rest_position_m"
+      ],
+      "title": "SkeletonJoint",
+      "type": "object"
+    },
+    "SkeletonLink": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "fixed",
+                "hinge",
+                "universal",
+                "ball",
+                "free"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Type"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "joint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Id of the joint to the parent",
+          "title": "Joint"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Q"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "merged_from": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Merged From",
+          "type": "array"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Keypoint where the link meets its parent",
+          "title": "Origin"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent"
+        },
+        "points": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "radius_m": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Q"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tip"
+        }
+      },
+      "required": [
+        "id",
+        "parent",
+        "origin",
+        "tip"
+      ],
+      "title": "SkeletonLink",
+      "type": "object"
+    },
+    "TopologyAlternative": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "prior": {
+          "title": "Prior",
+          "type": "number"
+        },
+        "selected": {
+          "title": "Selected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "prior",
+        "selected"
+      ],
+      "title": "TopologyAlternative",
+      "type": "object"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/skeleton.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "absent": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Absent",
+      "type": "array"
+    },
+    "alternatives": {
+      "items": {
+        "$ref": "#/$defs/TopologyAlternative"
+      },
+      "title": "Alternatives",
+      "type": "array"
+    },
+    "joints": {
+      "items": {
+        "$ref": "#/$defs/SkeletonJoint"
+      },
+      "title": "Joints",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/SkeletonLink"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "reference_length_m": {
+      "$ref": "#/$defs/Q"
+    },
+    "scale": {
+      "$ref": "#/$defs/Q",
+      "description": "Metres per body length"
+    },
+    "scale_source": {
+      "title": "Scale Source",
+      "type": "string"
+    },
+    "subject_class": {
+      "title": "Subject Class",
+      "type": "string"
+    },
+    "symmetry": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Symmetry",
+      "type": "array"
+    },
+    "template_id": {
+      "title": "Template Id",
+      "type": "string"
+    },
+    "unit": {
+      "default": "m",
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "meta",
+    "subject_class",
+    "template_id",
+    "scale",
+    "scale_source",
+    "reference_length_m",
+    "joints",
+    "links"
+  ],
+  "title": "Skeleton",
+  "type": "object"
+}

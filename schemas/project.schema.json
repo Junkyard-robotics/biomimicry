@@ -1,0 +1,92 @@
+{
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/project.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "capture_mode": {
+      "default": "auto",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "auto"
+      ],
+      "title": "Capture Mode",
+      "type": "string"
+    },
+    "capture_set": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Subset of sources.yaml to use",
+      "title": "Capture Set"
+    },
+    "detector": {
+      "default": "auto",
+      "title": "Detector",
+      "type": "string"
+    },
+    "example_status": {
+      "default": "ready",
+      "enum": [
+        "ready",
+        "missing_data"
+      ],
+      "title": "Example Status",
+      "type": "string"
+    },
+    "media_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Folder holding media and truth files",
+      "title": "Media Dir"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": true,
+      "description": "Overrides of step parameters",
+      "title": "Params",
+      "type": "object"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "default": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "subject_class": {
+      "title": "Subject Class",
+      "type": "string"
+    },
+    "template_id": {
+      "title": "Template Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "subject_class",
+    "template_id"
+  ],
+  "title": "ProjectFile",
+  "type": "object"
+}

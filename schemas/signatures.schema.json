@@ -1,0 +1,217 @@
+{
+  "$defs": {
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "PathSignature": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "descriptor": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Descriptor",
+          "type": "array"
+        },
+        "kind": {
+          "const": "path_3d",
+          "default": "path_3d",
+          "title": "Kind",
+          "type": "string"
+        },
+        "planarity": {
+          "description": "Out-of-plane RMS over in-plane size",
+          "title": "Planarity",
+          "type": "number"
+        },
+        "plane_normal": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Plane Normal",
+          "type": "array"
+        },
+        "plane_origin_m": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Plane Origin M",
+          "type": "array"
+        },
+        "plane_u": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Plane U",
+          "type": "array"
+        },
+        "plane_v": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Plane V",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "size_m": {
+          "title": "Size M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "plane_origin_m",
+        "plane_u",
+        "plane_v",
+        "plane_normal",
+        "planarity",
+        "size_m",
+        "descriptor",
+        "provenance",
+        "confidence"
+      ],
+      "title": "PathSignature",
+      "type": "object"
+    },
+    "ProfileSignature": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "descriptor": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Descriptor",
+          "type": "array"
+        },
+        "kind": {
+          "const": "profile_1d",
+          "default": "profile_1d",
+          "title": "Kind",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "range_deg": {
+          "title": "Range Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "range_deg",
+        "descriptor",
+        "provenance",
+        "confidence"
+      ],
+      "title": "ProfileSignature",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/signatures.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "library": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Package, version and commit of the format",
+      "title": "Library",
+      "type": "object"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "motion_signature": {
+      "additionalProperties": true,
+      "description": "The same content in the library layout",
+      "title": "Motion Signature",
+      "type": "object"
+    },
+    "paths": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PathSignature"
+      },
+      "title": "Paths",
+      "type": "object"
+    },
+    "profiles": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ProfileSignature"
+      },
+      "title": "Profiles",
+      "type": "object"
+    }
+  },
+  "required": [
+    "meta",
+    "library",
+    "paths",
+    "profiles",
+    "motion_signature"
+  ],
+  "title": "Signatures",
+  "type": "object"
+}

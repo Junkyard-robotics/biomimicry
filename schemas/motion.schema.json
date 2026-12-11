@@ -1,0 +1,292 @@
+{
+  "$defs": {
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Q": {
+      "additionalProperties": false,
+      "description": "A quantity: value, unit, where it comes from and how far to trust it.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "inputs": {
+          "description": "Views or files that contributed",
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "spread": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1-sigma spread, same unit as value",
+          "title": "Spread"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "provenance"
+      ],
+      "title": "Q",
+      "type": "object"
+    },
+    "ViewTiming": {
+      "additionalProperties": false,
+      "properties": {
+        "cycle_start_s": {
+          "title": "Cycle Start S",
+          "type": "number"
+        },
+        "cycles": {
+          "title": "Cycles",
+          "type": "number"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "fps": {
+          "title": "Fps",
+          "type": "number"
+        },
+        "period_s": {
+          "title": "Period S",
+          "type": "number"
+        },
+        "phase_shift_cycle": {
+          "title": "Phase Shift Cycle",
+          "type": "number"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "view": {
+          "title": "View",
+          "type": "string"
+        }
+      },
+      "required": [
+        "view",
+        "file",
+        "fps",
+        "cycle_start_s",
+        "period_s",
+        "cycles",
+        "phase_shift_cycle",
+        "provenance"
+      ],
+      "title": "ViewTiming",
+      "type": "object"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/motion.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "arrays": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Array name in motion.npz -> meaning and shape",
+      "title": "Arrays",
+      "type": "object"
+    },
+    "components": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "description": "Per joint: provenance of x/y/z, confidence, contributing views",
+      "title": "Components",
+      "type": "object"
+    },
+    "has_time_series": {
+      "title": "Has Time Series",
+      "type": "boolean"
+    },
+    "ik_residual_m": {
+      "$ref": "#/$defs/Q"
+    },
+    "joints": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Joints",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "mode": {
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "provenance_codes": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Provenance Codes",
+      "type": "object"
+    },
+    "samples": {
+      "title": "Samples",
+      "type": "integer"
+    },
+    "unit": {
+      "default": "m",
+      "title": "Unit",
+      "type": "string"
+    },
+    "views": {
+      "items": {
+        "$ref": "#/$defs/ViewTiming"
+      },
+      "title": "Views",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "mode",
+    "samples",
+    "joints",
+    "links",
+    "arrays",
+    "provenance_codes",
+    "components",
+    "views",
+    "ik_residual_m",
+    "has_time_series"
+  ],
+  "title": "MotionMeta",
+  "type": "object"
+}
