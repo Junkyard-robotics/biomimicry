@@ -45,7 +45,10 @@ def run_example(
             capture_set=capture_set,
             force=True,
         )
-        ran = api.run(project)
+        # An example with a known answer must pass its blocking gates. Filmed footage has none to be
+        # scored against: it is run to the end, and every gate it misses is listed.
+        filmed = not (example / "truth").exists()
+        ran = api.run(project, past_gates=filmed)
         if ran["status"] == "missing_data":
             row.update(status="missing_data", blocking=[], missed=[], view=None, seconds=round(time.time() - start, 1),
                        note=info.get("waiting_for") or "this example is waiting for capture inputs", run_status=ran["status"])  # fmt: skip
@@ -65,6 +68,10 @@ def run_example(
             research_only=[c["component"] for c in report["research_only_components"]],
             view=None,
             view_status="not_built",
+            filmed=filmed,
+            run_crashed=any(
+                n.startswith("error:") for s in report["steps"] for n in s.get("notes", [])
+            ),
         )
         if find_spec("biomimicry.viewer.build"):
             view = api.view(project, check=check and primary, film=film and primary)
@@ -85,11 +92,13 @@ def run_example(
 def failed(row: dict[str, Any]) -> bool:
     if row["status"] == "missing_data":
         return False
-    return (
-        bool(row["blocking"])
-        or row["status"] != "ok"
-        or row.get("view_status") not in ("ok", "not_built")
-    )
+    if row.get("view_status") not in ("ok", "not_built"):
+        return True
+    if row.get(
+        "filmed"
+    ):  # no known answer: missed gates are listed, a crash or a missing page fails
+        return row.get("run_crashed", False)
+    return bool(row["blocking"]) or row["status"] != "ok"
 
 
 INDEX = """<!doctype html>
@@ -177,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         print("site:", write_site(rows, Path(args.site)))
     bad = [r for r in rows if failed(r)]
     print(json.dumps({"projects": len(rows), "failed": [f"{r['example']}-{r['set']}" for r in bad],
+                      "filmed_with_missed_gates": {f"{r['example']}-{r['set']}": r["blocking"] + r["missed"] for r in rows
+                                                   if r.get("filmed") and (r["blocking"] or r["missed"])},
                       "missing_data": [r["example"] for r in rows if r["status"] == "missing_data"]}))  # fmt: skip
     return 1 if bad or not rows else 0
 

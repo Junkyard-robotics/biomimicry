@@ -2,64 +2,70 @@
 
 What could not be done without a human, and what was done instead. Everything not listed here was built.
 
-## 1. The dog example has no publishable media
+## 1. The dog example runs to the end, and misses seven gates
 
-**State:** raw footage of the dog arrived on the working machine while this version was being finished. It
-shows people, its owner and licence are not declared yet, and it is being prepared separately (steady
-passes cut out, people masked). None of it is in this repository, and none of that preparation is part of
-this version.
+**State.** `examples/dog` holds three short left-side walking passes (owner and licence declared, consent of
+the person in frame recorded in `sources.yaml`) and the keypoints the detector returned for them. It runs
+through the kinematic step and the showcase. It has no known answer to be scored against, so the run goes on
+past missed gates (`--past-gates`), every miss stays in the report, and the overall status is
+`failed_validation`.
 
-**Needs:** the prepared clips with owner and licence declared in `sources.yaml`, the hand measurements in
-`requirements.yaml`, and extra views if any (with tool, version, terms and prompt when AI-generated).
-Instructions: `examples/dog/media/README.md`.
+| Step | Gate | Value | Threshold | Blocking | Result |
+|---|---|---|---|---|---|
+| 0 | Files validate; a view present; owner, licence, origin; passes declared; media present | | | yes | ok |
+| 2a | Median keypoint confidence | 0.833 | at least 0.6 | yes | ok |
+| 2b | Full cycles per view (pooled over passes) | 2 | at least 3 | no | **missed** |
+| 2c | Reprojection residual (share of body length) | 0.024 | | no | ok |
+| 2c | Bone-length disagreement between views | 0.001 | at most 0.15 | no | ok |
+| 2c | Every joint states its views; period agreement 0.006 | | at most 0.1 | | ok |
+| 1 | All template joints present or marked absent | 21 | | yes | ok |
+| 1 | Left/right bone-length symmetry | 0.138 | at most 0.10 | no | **missed** |
+| 1 | Scale source recorded | template default | | yes | ok |
+| 2d | Rigid-skeleton residual (share of body length) | 0.055 | at most 0.05 | yes | **missed** |
+| 2d | Foot slip during stance (share of leg length) | 0.140 | at most 0.05 | no | **missed** |
+| 2d | Contacts consistent with foot height | 0.974 | at least 0.9 | no | ok |
+| 3 | Fitted model against step-2 foot paths (share of stride) | 0.105 | at most 0.05 | yes | **missed** |
+| 3 | MJCF loads and reproduces the model | 0.0 | at most 0.001 | yes | ok |
+| 3 | MuJoCo position-control replay | 0.0042 | at most 0.001 | yes | **missed** |
+| 3 | URDF in Pinocchio; joints complete; signatures; ambiguity list | | | yes | ok |
+| shell | Covers bound to links; overlaps listed | 46; 6 | | | ok |
+| verify | Schemas, hashes, statuses | | | yes | ok |
+| verify | Bone-length variation over the cycle, worst bone | 0.261 | at most 0.05 | no | **missed** |
+| verify | Reprojection of the fused cycle | 0.024 | at most 0.03 | no | ok |
 
-**Effect:** `examples/dog` runs and ends with status `missing_data` at step 0. No dog result exists: no
-kinematic graph, no showcase page, and the gates that apply only to real footage (scale against the hand
-measurement, reprojection on filmed views) have not been exercised on real data. The site index shows the
-example as waiting for media.
+The viewer checks pass on the dog page (353 panel numbers compared, no network request, no console error).
 
-**Not affected:** both synthetic examples in all three capture modes, the viewer, the tests.
+**Why it misses, in order of weight.**
 
-**When the clips are ready:** fill `sources.yaml` and `requirements.yaml`, set `JY_BIO_DLC_PYTHON` to an
-interpreter with DeepLabCut 3 (the smoke test passed on this machine, see `docs/decisions/auto.md`), then
-`make e2e`. Expect to look at the contact sheet first: real detections on a real dog have not been through
-this pipeline yet.
+1. **Shoulders and hips are not seen.** The detector marks three points per leg: elbow, carpus, paw and
+   stifle, hock, paw (checked by eye on the frames; the names it uses suggest otherwise, and the first
+   mapping was off by one joint). The shoulder and hip are placed from the trunk frame and a constant bone
+   length, tagged `inferred` with confidence 0.35. On the synthetic dog the same placement lands within 8 %
+   of the trunk-frame length of the true joint; on the real dog the distance from the placed shoulder to the
+   elbow still changes by 17 to 40 % over a pass, because a real scapula slides on the rib cage and the
+   trunk frame runs to a point on the neck. That is the bone-length variation of 0.26.
+2. **Two cycles, one side.** Two passes give one cycle each; the third holds about one cycle and no
+   complete one. No spread across cycles, no bootstrap, and nothing seen of the far side except through
+   the legs.
+3. **No hand measurement.** The size is the template default (`synthetic`), and the ratio between the
+   unseen bone and the next one is the template's.
+4. **The result moves with small changes of the input.** Rounding the detector output to a hundredth of a
+   pixel changed bone symmetry from 0.17 to 0.14 and one shoulder from a hinge to a ball joint with
+   confidence 0.33. Treat the dog's joint types as unsettled.
 
-## 2. First trial on real footage: the pipeline stops at the motion step
+**Needs.** Hand measurements in `requirements.yaml` (shoulder height; upper arm, forearm, thigh and shank
+lengths), longer passes (three cycles in frame), the other side, and in time our own keypoint model that
+marks all six leg joints (`docs/ROADMAP.md`).
 
-Three short left-side passes of the dog were tried on the working machine only (rights not declared, so
-nothing from them is here: no clip, no keypoints, no picture). What the trial showed:
+## 2. The detector's other point names
 
-| | Result |
-|---|---|
-| Detector | runs; median confidence 0.83 to 0.86 on the points it has |
-| Points it does not have | wrist and hock, on all four legs: the detector marks three points per leg (top, middle joint, paw), the subject config expects four |
-| Gait period | two passes of 1.8 cycles: 0.53 s and 0.56 s, repeat strength 0.97 and 0.98. The third pass holds about one cycle and is refused |
-| Cycles per view (needs 3) | 1.8 and 1.9: **missed** |
-| Bone symmetry (at most 0.10) | 0.20: **missed** |
-| Inverse-kinematics residual (at most 0.05 of body length) | 0.15: **missed** |
-| Foot slip (at most 0.05 of stride) | 0.13 and 0.31: **missed** |
-| Contact at ground height (at least 0.90) | 0.73 and 0.78: **missed** |
-| Kinematic identification, shell, showcase | not run: they wait on the motion step |
+Only the leg points were checked against the frames. `neck_base` sits at the collar and `neck_end` is
+unreliable on this footage (median confidence 0.41); our mapping of those two to the head base and neck
+base is doubtful and was left as it was.
 
-So there is still no dog result. Two causes, in order of weight:
+## 3. Not built from the architecture document
 
-1. **A leg with a point missing.** With no wrist or hock, each leg is seen as two segments where the model
-   has three, and one view cannot place the missing joint. The honest fix is in the subject config and the
-   skeleton step (fit the leg the detector can see, mark the unseen joint as not observed), or a detector
-   that marks those joints. Neither is done.
-2. **Short passes.** Fewer than two cycles per pass gives one cycle and no spread across cycles. Pooling
-   several passes of the same side would give the three cycles the gate asks for.
-
-What the trial did change in this version: clips shorter than two periods no longer stop with an error
-(`docs/decisions/auto.md`, 25), so the report now shows the gates above.
-
-## 3. The detector's point names on a real animal
-
-**Needs:** any real clip. **Effect:** the mapping from the detector's point names to ours
-(`detectors.superanimal_quadruped.map` in `subjects/quadruped.yaml`) has been checked against the names the
-detector really returns (all 17 mapped names exist among its 39), but not against anatomy on a real animal:
-whether its "thigh" point sits where our hip joint centre is, for example, can only be judged on footage. The trial above was looked at through numbers only; nobody has compared the points with anatomy on the frames yet.
+See `docs/ROADMAP.md`, "Open against the architecture".
 
 ## 4. Byte-identical reruns do not hold for the outputs of the kinematics step
 

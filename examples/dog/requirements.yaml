@@ -9,5 +9,5 @@ mass_kg: null
 assumptions: []
 unknowns: [mass, joint torque, joint limits, shoulder height, body length]
 media_rights:
-  owner: null
-  licence: null
+  owner: Junkyard Robotics (filmed by the repository owner)
+  licence: CC-BY-4.0

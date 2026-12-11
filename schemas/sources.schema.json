@@ -37,6 +37,19 @@
           "default": null,
           "title": "Capture Set"
         },
+        "consent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who is visible in the published file and their agreement to appear",
+          "title": "Consent"
+        },
         "elevation_deg": {
           "anyOf": [
             {
@@ -123,6 +136,7 @@
         },
         "public_safe": {
           "default": false,
+          "description": "The file may be published as it is: nobody is visible, or everyone visible is masked or has agreed",
           "title": "Public Safe",
           "type": "boolean"
         },

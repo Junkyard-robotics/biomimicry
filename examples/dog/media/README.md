@@ -1,40 +1,35 @@
 # Dog walking footage
 
-Install FFmpeg and the optional clip detector, then pass the raw video files to the
-project. Use the same inputs to reproduce the clips.
+`public/` holds three walking passes cut from two recordings made with a hand-held phone: the dog walks on
+a lead past the camera, left side to it. Owner and licence are in `../sources.yaml` and
+`../requirements.yaml` (CC BY 4.0). The person in frame owns the footage and agreed to appear; the consent
+is recorded with each pass. Anyone else who becomes visible in a future clip must be masked in the
+published file.
+
+`sidecars/` holds, for each pass, the frame range in the recording and a box per frame around the dog and
+around the person. The person box is blacked out on a private copy before the keypoint detector reads the
+clip, and keypoints that fall inside it are dropped: the detector never sees the person.
+
+`../keypoints_in/` holds what the detector returned, so the example runs without it.
+
+## Adding footage
 
 ```sh
 uv sync --extra clips
 uv run --extra clips jy-bio clips examples/dog --raw /path/to/first.mp4 /path/to/second.mp4
 ```
 
-The command copies the inputs into `raw/` and writes private cuts to `clips/`.
-Git ignores both directories. The `public/` copies have opaque handler masks.
-The contact sheets in `contact_sheets/` use those same masked frames. The pass
-table in [clips_report.md](clips_report.md) records selection, rejection and scores.
-Video frame indices in the sidecars are zero-based with exclusive end frames.
+The command copies the recordings into `raw/` and its cuts into `clips/` (both ignored by git), scores every
+candidate pass and reports why each was kept or rejected. A pass goes into `public/` and `sources.yaml` once
+it has been looked at. Longer passes (three gait cycles in frame) and the other side are what the example
+needs most; see `docs/BLOCKED.md`.
 
-Set footage owner and licence under `media_rights` in `../requirements.yaml`.
-Set the measured shoulder height under `known_dimensions.shoulder_height_m` as a
-quantity in metres with provenance `measured`, then rerun the clip command to
-populate source declarations and per-pass pixel scale. Per-file orientation
-overrides live under `clip_inputs` in `../example.yaml`. The rotation convention
-is degrees counterclockwise.
+Hand measurements go in `../requirements.yaml` under `known_dimensions` with provenance `measured`:
+`shoulder_height_m` sets the scale; `upper_arm_length_m`, `forearm_length_m`, `thigh_length_m` and
+`shank_length_m` replace the template ratios used to place the shoulder and hip.
 
 ```sh
 uv run jy-bio init build/projects/dog --media examples/dog
-uv run jy-bio run build/projects/dog
+uv run jy-bio run build/projects/dog --past-gates
+uv run jy-bio view build/projects/dog --check
 ```
-
-The project uses mode C for the walking passes. If supplying precomputed
-keypoints, run the detector on the masked clips from `sources.yaml` and store the
-arrays as `examples/dog/keypoints_in/<clip>.npz`. The built-in SuperAnimal adapter
-also reads the masked copies. Step 2a writes refined flags and scale to
-`clip_sidecars/` in the run project. Step 2b reports phase-aligned complete cycles
-per pass and the total per side.
-
-`clip_reviews` in `../example.yaml` records manual rejections and optional
-review excerpts. The private excerpts are under `clips/review/` and the
-masked copies under `public/review/`. The report links the masked excerpts
-and their contact sheets. Review excerpts carry a sidecar and stay out of
-`sources.yaml` and the capture pipeline.

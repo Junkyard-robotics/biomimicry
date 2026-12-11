@@ -88,13 +88,14 @@ def init(path: Path | str, subject: str = "quadruped", media: Path | str | None 
 
 
 def run(
-    path: Path | str, until: str | None = None, force: bool = False, progress=lambda _m: None
-) -> dict[str, Any]:
+    path: Path | str, until: str | None = None, force: bool = False, progress=lambda _m: None,
+    past_gates: bool = False,
+) -> dict[str, Any]:  # fmt: skip
     project = Project(path)
     r = runner(project)
     if until and until not in r.steps:
         raise ProjectError(f"unknown step {until!r}; steps are {', '.join(r.order)}")
-    record = r.run(until=until, force=force, progress=progress)
+    record = r.run(until=until, force=force, progress=progress, past_gates=past_gates)
     return {**status(path), "status": record.status, "run": record.id, "ran": record.steps}
 
 

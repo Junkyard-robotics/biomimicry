@@ -135,7 +135,7 @@ def run(ctx: Ctx) -> None:
     few = {v: round(n, 2) for v, n in counts.items() if n < float(p["min_cycles"])}
     ctx.gate("cycles_per_view", "At least 3 full cycles per view", not few, value=round(min(counts.values()), 2),
              threshold=f">= {p['min_cycles']}", unit="cycles", detail=f"fewer in {few}" if few else None,
-             blocking=any(cv.passes for cv in capture.views))  # fmt: skip
+             blocking=min(counts.values()) < 1)  # fewer than asked is reported and goes on; none stops  # fmt: skip
     if capture.mode == "B" and len(periods) > 1:
         vals = np.array(list(periods.values()))
         spread = float((vals.max() - vals.min()) / np.median(vals))

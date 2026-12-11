@@ -79,3 +79,39 @@ def test_short_pass_gives_a_period_and_one_cycle():
     assert len(c.stack) == 1 and np.isfinite(c.mean[:, 2:]).all() and 1.4 < c.cycles < 1.8
     noise = rng.normal(0, 1, (frames, 8))
     assert not np.isfinite(cyc.estimate_period(noise)[0]) or cyc.estimate_period(noise)[1] < 0.6
+
+
+def test_unseen_shoulder_and_hip_are_placed_near_the_truth():
+    """A detector with three points per leg: the joint next to the trunk is placed, not observed."""
+    import numpy as np
+    from tests_support import EXAMPLES
+
+    from biomimicry.capture import unseen
+    from biomimicry.subjects import load_subject
+
+    subject = load_subject("quadruped")
+    names = subject.keypoints
+    truth = np.load(EXAMPLES / "synth_dog" / "truth" / "a.npz")
+    xy = truth["side_left__kp2d"].astype(float)
+    conf = np.ones(xy.shape[:2])
+    rules = subject.detectors["superanimal_quadruped"]["infer"]
+    hidden = list(rules["joints"])
+    seen_xy, seen_conf = xy.copy(), conf.copy()
+    for name in hidden:
+        seen_xy[:, names.index(name)] = np.nan
+        seen_conf[:, names.index(name)] = 0.0
+    out_xy, out_conf, placed = unseen.place(
+        names, seen_xy, seen_conf, subject.rest, rules, list(subject.end_effectors)
+    )
+    assert {p.name for p in placed} == set(hidden)
+    trunk = np.linalg.norm(
+        xy[:, names.index("head_base")] - xy[:, names.index("tail_base")], axis=-1
+    ).mean()
+    for name in hidden:
+        j = names.index(name)
+        error = np.linalg.norm(out_xy[:, j] - xy[:, j], axis=-1).mean() / trunk
+        assert error < 0.08, (name, error)  # within 8 % of the trunk-frame length
+        assert 0 < out_conf[:, j].max() <= 0.35  # low confidence: an inference
+    # a joint the detector does give is left alone
+    again, _, none = unseen.place(names, xy, conf, subject.rest, rules, list(subject.end_effectors))
+    assert not none and np.array_equal(again, xy)

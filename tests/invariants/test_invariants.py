@@ -174,6 +174,9 @@ V7_STRICT = ("skeleton.json", "motion.json", "gait.json", "cameras.json", "captu
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[eE][-+]?\d+)?")
 
 
+HASH = re.compile(r"sha256:[0-9a-f]{64}")
+
+
 def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
     """None when two outputs of the kinematics step agree apart from the last stored digit."""
     if name.endswith(".npz"):
@@ -187,8 +190,21 @@ def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
                 return f"array {key} differs by more than 1e-6"
         return None
     if name.endswith(".glb"):
-        return None if len(one) == len(two) else "different size"
-    x, y = one.decode(), two.decode()
+        from biomimicry.export import glb
+
+        (_, a), (_, b) = glb.read(one), glb.read(two)
+        if [n["name"] for n in a] != [n["name"] for n in b]:
+            return "different nodes"
+        for m, n in zip(a, b, strict=True):
+            if m["faces"].shape != n["faces"].shape or not np.array_equal(m["faces"], n["faces"]):
+                return f"faces of {m['name']} differ"
+            if m["vertices"].shape != n["vertices"].shape or not np.allclose(
+                m["vertices"], n["vertices"], rtol=0, atol=2e-5
+            ):
+                return f"vertices of {m['name']} differ by more than 2e-5 m"
+        return None
+    # a file that records the hashes of the files above differs wherever they do
+    x, y = (HASH.sub("sha256:#", t.decode()) for t in (one, two))
     if NUMBER.sub("#", x) != NUMBER.sub("#", y):
         return "text differs outside the numbers"
     for u, v in zip(NUMBER.findall(x), NUMBER.findall(y), strict=True):

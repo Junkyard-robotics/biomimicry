@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from biomimicry.capture import detectors, pass_keypoints
+from biomimicry.capture import detectors, pass_keypoints, unseen
 from biomimicry.project import Ctx, Project, io
 from biomimicry.subjects import load_subject
 
@@ -31,6 +31,7 @@ def run(ctx: Ctx) -> None:
     by_file = {s.file: s for s in project.active_sources()}
     gate_idx = [names.index(k) for k in subject.gate_joints]
     medians, low_frames, absent_all = {}, {}, set(names)
+    inferred_all: set[str] = set()
     height = project.requirements.known_dimensions.get("shoulder_height_m")
     measured = (
         float(height.value)
@@ -52,6 +53,30 @@ def run(ctx: Ctx) -> None:
             mapping = subject.detectors.get(det.detector, {}).get("map", {})
             raw_xy, raw_conf = detectors.to_canonical(det, mapping, names)
             arrays = {}
+            rules = subject.detectors.get(det.detector, {}).get("infer")
+            if rules and not det.canonical:
+                known = project.requirements.known_dimensions
+                ratios = {}
+                for joint, rule in rules["joints"].items():
+                    pair = [
+                        known.get(k)
+                        for k in rules.get("bone_lengths", {}).get(rule.get("lengths"), ())
+                    ]
+                    if len(pair) == 2 and all(
+                        d is not None and d.provenance == "measured" and d.value for d in pair
+                    ):
+                        ratios[joint] = float(pair[0].value) / float(pair[1].value)
+                seen_conf = np.where(raw_conf >= float(p["min_confidence"]), raw_conf, 0)
+                raw_xy, raw_conf, placed = unseen.place(names, raw_xy, seen_conf, subject.rest, rules,
+                                                        list(subject.end_effectors), ratios)  # fmt: skip
+                arrays["inferred"] = np.array([n in {q.name for q in placed} for n in names])
+                inferred_all.update(q.name for q in placed)
+                ctx.numbers.setdefault("inferred_joints", {})[file if cv.passes else cv.view] = {
+                    q.name: {"a": q.a, "b": q.b, "length_px": q.length_px, "length_change": q.length_change,
+                             "bone_ratio": q.ratio, "expected_ratio": q.expected_ratio,
+                             "ratio_from": "measured" if q.name in ratios else "template", "frames": q.frames}
+                    for q in placed
+                }  # fmt: skip
             if source.sidecar:
                 sidecar = io.read_json(project.media_dir / source.sidecar)
                 refined, affected = pass_keypoints.refine(
@@ -94,6 +119,11 @@ def run(ctx: Ctx) -> None:
              medians[worst] >= float(p["gate_median_confidence"]), value=medians[worst],
              threshold=f">= {p['gate_median_confidence']}", blocking=True,
              detail=f"lowest view: {worst}; frames with a gate joint under {p['min_confidence']}: {low_frames}")  # fmt: skip
+    if inferred_all:
+        ctx.notes.append(
+            "joints the detector does not mark, placed from the trunk frame and a constant bone length "
+            "(inferred, low confidence): " + ", ".join(sorted(inferred_all))
+        )
     if absent_all:
         ctx.notes.append(
             "keypoints no view provides (marked absent downstream): "

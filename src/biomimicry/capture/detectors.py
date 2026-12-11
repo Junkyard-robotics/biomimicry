@@ -24,12 +24,16 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from biomimicry.project import io
 from biomimicry.project.runner import MissingData
 
 RESEARCH_ONLY = {"superanimal_quadruped"}
+PRIVACY_PADDING = (
+    0.15  # guard band around a person box, as a share of the box; same as the clip preparation
+)
 
 
 @dataclass
@@ -191,8 +195,49 @@ def masked_video(base: Path, source) -> Path:
         or not public.resolve().is_relative_to(base)
         or public.resolve().relative_to(base).parts not in {("media", "public"), ("public",)}
     ):
-        raise ValueError(f"pass {source.view} must use a person-masked file under public/")
+        raise ValueError(
+            f"pass {source.view} must use a file under public/ that is declared safe to publish"
+        )
     return path
+
+
+def detector_video(base: Path, source, cache: Path) -> Path:
+    """The copy of a walking pass the keypoint detector reads: people blacked out.
+
+    The published file may show a person who agreed to appear. The detector must still never see
+    them, or it can lock onto their legs; the boxes of the sidecar are masked on a private copy.
+    """
+    video = masked_video(base, source)
+    people = io.read_json(base / source.sidecar)["person_boxes"]
+    if not any(people):
+        return video
+    padding = PRIVACY_PADDING
+    key = io.hash_obj([io.sha256_file(video), people, padding, "mask-v1"]).split(":")[1][:24]
+    out = cache / f"masked-{key}.mp4"
+    if out.exists():
+        return out
+    cache.mkdir(parents=True, exist_ok=True)
+    cap = cv2.VideoCapture(str(video))
+    fps, size = cap.get(cv2.CAP_PROP_FPS), (int(cap.get(3)), int(cap.get(4)))
+    tmp = out.with_suffix(".part.mp4")
+    writer = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+    i = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        for box in people[i] if i < len(people) else []:
+            box = np.asarray(box, dtype=float)
+            pad = (box[2:] - box[:2]) * padding + 3
+            x0, y0 = np.maximum(np.floor(box[:2] - pad).astype(int), 0)
+            x1, y1 = np.minimum(np.ceil(box[2:] + pad).astype(int), size)
+            frame[y0:y1, x0:x1] = 0
+        writer.write(frame)
+        i += 1
+    writer.release()
+    cap.release()
+    tmp.replace(out)
+    return out
 
 
 def showcase_video(base: Path, source) -> Path | None:
@@ -212,9 +257,9 @@ def detect(detector: str, base: Path, source, seed: int, noise_px: float, cache:
     if name == "precomputed":
         return precomputed(base, source)
     if name == "superanimal_quadruped":
-        video = masked_video(base, source) if source.sidecar else base / source.file
-        if not video.exists():
+        if not (base / source.file).exists():
             raise MissingData(f"media file {source.file} is missing")
+        video = detector_video(base, source, cache) if source.sidecar else base / source.file
         key = io.hash_obj([io.sha256_file(video), name, "v1"]).split(":")[1][:24]
         hit = cache / f"{key}.npz"
         if hit.exists():
