@@ -36,6 +36,7 @@ film:
 ci: lint
 	uv run jy-bio schemas --check
 	uv run jy-bio privacy-check
+	uv run jy-bio data leak-check
 	uv run pytest
 	$(MAKE) e2e-check
 

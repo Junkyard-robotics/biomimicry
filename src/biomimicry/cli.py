@@ -299,6 +299,40 @@ def privacy_check(root: Path = Path("."), as_json: Json = False) -> None:
             lambda r: typer.echo("privacy check passed" if not hits else f"privacy check FAILED: {len(hits)} hit(s)"))  # fmt: skip
 
 
+data_app = typer.Typer(
+    no_args_is_help=True, help="Restricted benchmark sets (kept outside the repository)."
+)
+app.add_typer(data_app, name="data")
+
+
+@data_app.command("fetch")
+def data_fetch(name: Annotated[str, typer.Argument(help="mvsydog | 3ddogs")],
+               accept_terms: Annotated[bool, typer.Option("--accept-terms", help="State that the terms printed by this command are accepted.")] = False,
+               record: Annotated[Path | None, typer.Option(help="File that receives the dated acceptance line.")] = None,
+               max_gb: Annotated[float, typer.Option(help="Stop keeping files beyond this size.")] = 40.0, as_json: Json = False) -> None:  # fmt: skip
+    """Print the terms of a restricted set; with --accept-terms, stream a sample of it to the data root."""
+    from biomimicry.datasets import restricted
+
+    if name not in restricted.SETS:
+        raise typer.BadParameter(f"unknown set; one of {', '.join(restricted.SETS)}")
+    say = (lambda _m: None) if as_json else (lambda m: typer.echo(m, err=True))
+    r = _guard(lambda: restricted.fetch(name, accept_terms, record, max_gb * 1e9, say), as_json)
+    _finish(r, as_json, lambda r: typer.echo(f"{r['set']}: {r.get('files', 0)} files kept in {r.get('folder', '-')}"))  # fmt: skip
+
+
+@data_app.command("leak-check")
+def data_leak_check(root: Path = Path("."), update: Annotated[bool, typer.Option("--update", help="First add the hashes of the local restricted files to the committed list.")] = False,
+                    as_json: Json = False) -> None:  # fmt: skip
+    """Fail if a file of this repository is a file of a restricted set, or was made from one."""
+    from biomimicry.datasets import restricted
+
+    if update:
+        restricted.update_public_hashes()
+    hits = restricted.leak_check(root)
+    _finish({"status": "failed_validation" if hits else "ok", "hits": hits, "warnings": [f"{h['file']}: {h['what']}" for h in hits]}, as_json,
+            lambda r: typer.echo("leak check passed" if not hits else f"leak check FAILED: {len(hits)} file(s)"))  # fmt: skip
+
+
 def main() -> None:
     app()
 

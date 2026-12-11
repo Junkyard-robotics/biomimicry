@@ -31,6 +31,8 @@ jobs:
         run: uv run jy-bio schemas --check
       - name: Privacy check
         run: uv run jy-bio privacy-check
+      - name: Restricted-data leak check
+        run: uv run jy-bio data leak-check
       - name: Tests
         run: uv run pytest
       - name: End to end (every example, with viewer checks)

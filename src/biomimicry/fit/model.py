@@ -14,8 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import least_squares
 
+from biomimicry.fit import lm
 from biomimicry.fit import rotations as rot
 
 
@@ -81,7 +81,7 @@ class KinematicModel:
         def res(x):
             return ((self.keypoints(x[:3], x[3:6], x[6:], names) - target) * w[:, None]).ravel()
 
-        sol = least_squares(res, x0, method="trf", max_nfev=30, xtol=1e-10, ftol=1e-10)
+        sol = lm.solve(res, x0, max_nfev=30 * (len(x0) + 1), xtol=1e-10, ftol=1e-10)
         return sol.x[:3], sol.x[3:6], sol.x[6:]
 
     def chain_dofs(self, link: str) -> list[int]:

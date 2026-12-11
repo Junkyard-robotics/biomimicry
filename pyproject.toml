@@ -18,6 +18,7 @@ dependencies = [
   "mujoco>=3.1",
   "pin>=2.7",
   "junkyard-robotics @ git+https://github.com/Junkyard-robotics/Junkyard-library@51dceda2754b706ba17a7f1f8b25ea3874821c23",
+  "mink>=1.4",
 ]
 
 [project.optional-dependencies]

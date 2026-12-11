@@ -1,0 +1,20 @@
+Junkyard Biomimicry
+Copyright 2026 Junkyard contributors
+
+This product includes software developed by third parties:
+
+- three.js (MIT), bundled in src/biomimicry/viewer/vendor/ and inlined in every showcase page.
+  Licence: src/biomimicry/viewer/vendor/THREE-LICENSE.
+- Teardown (MIT, https://github.com/elvarofficial/teardown): the showcase follows its interface
+  conventions (full-bleed stage, floating panels, part list, staged explode, tour, film).
+
+Called through adapters, not bundled: mink (Apache-2.0), MuJoCo (Apache-2.0), Pinocchio (BSD-2-Clause),
+OpenCV (Apache-2.0), SciPy and NumPy (BSD-3-Clause), DeepLabCut (LGPL-3.0, separate interpreter),
+MoCapAnything (MIT, separate interpreter). See docs/licences.md and docs/rights_register.md.
+
+Benchmark scores in docs/ were computed on MV-SyDog and 3DDogs (University of Surrey, CVSSP), used for
+non-commercial research and not redistributed:
+- Shooter, Malleson, Hilton. MV-SyDog: A Multi-View 3D Dog Pose Dataset for Advancing 3D Pose
+  Estimation. CVMP 2023.
+- Shooter, Malleson, Hilton. Benchmarking Monocular 3D Dog Pose Estimation Using In-The-Wild Motion
+  Capture Data. CVPR Workshops (CV4Animals) 2024.

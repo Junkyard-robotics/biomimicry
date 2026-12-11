@@ -70,5 +70,5 @@ origin. Nothing else is needed for a subject of an existing class.
 ## Licence
 
 Code: Apache-2.0 (`LICENSE`). Data, examples and documentation: CC BY 4.0 (`LICENSE-DATA`). Dependencies
-and research-only components: `docs/licences.md`, `docs/rebuild_register.md`. No model weights are stored
+and research-only components: `docs/licences.md`, `docs/rights_register.md`. No model weights are stored
 in this repository.

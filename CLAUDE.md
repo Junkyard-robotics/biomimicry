@@ -8,8 +8,9 @@ Guidance for coding agents working in this repository.
    also in CI) fails on three words and on any path into the private sibling repository; see
    `src/biomimicry/privacy.py`. Planning documents, funding matters and study notes on third-party code
    never enter this repository.
-2. **No copied code.** Third-party research code may be studied, privately. Code here is written from our
-   own specification (`docs/specs/`, protocol in `docs/rebuild_register.md`).
+2. **Reuse first, no copied code.** Before writing an algorithm, look for a maintained permissive
+   implementation and use it (`docs/decisions/reuse.md`). Third-party research code may be studied, privately. Code here is written from our
+   own specification (`docs/specs/`, protocol in `docs/rights_register.md`).
 3. **No model weights committed.** Detectors run behind adapters; every report lists research-only
    components used.
 4. **Wording.** "estimated", "fitted", "computed". Never "validated" or "measured" unless a physical
@@ -25,7 +26,9 @@ sources give `synthetic`, weakest provenance wins · V3 stale files are refused,
 · V4 the viewer never changes a project · V5 the viewer shows only what the files hold, no network · V6 no
 subject-specific constant in `src/` · V7 byte-identical reruns · V8 no copied code, licences listed · V9 no
 weights, no private content · V10 research-only components listed · V11 wording · V12 Junkyard modules
-through public APIs · V13 failed gates reported.
+through public APIs · V13 failed gates reported · V14 every algorithm in `docs/reuse_inventory.md`, own code
+with a recorded reason · V15 third-party code only through `adapters/`, pinned, in `docs/licences.md` and
+`NOTICE` · V16 nothing from a restricted set here, only aggregate scores.
 
 ## Layout
 
@@ -42,6 +45,7 @@ src/biomimicry/
   verify/      gates and thresholds
   viewer/      single-file showcase, checks, contact sheet, film
   compat/      shims for Junkyard modules (empty)
+  datasets/    restricted benchmark sets: terms, fetch to a folder outside the repository, leak check
   api.py cli.py e2e.py privacy.py
 ```
 
@@ -53,6 +57,7 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run jy-bio schemas [--check]
 uv run jy-bio privacy-check
+uv run jy-bio data leak-check   # no file of a restricted set, or made from one, in this repository
 make e2e            # every example, steps 0-3, report, showcase
 make e2e-check      # the same with the headless viewer checks
 make site           # the folder published on GitHub Pages
