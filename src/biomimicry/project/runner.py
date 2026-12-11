@@ -194,7 +194,14 @@ class Runner:
         force: bool = False,
         progress: Callable[[str], None] = lambda _m: None,
         command: str = "run",
+        past_gates: bool = False,
     ) -> RunRecord:
+        """Run the steps in order.
+
+        ``past_gates`` lets a step run when a step it needs finished its work but missed a blocking
+        gate. Nothing is hidden: the missed gate stays in its report, the later step notes that it
+        ran on results that missed a gate, and the overall status stays ``failed_validation``.
+        """
         project = self.project
         state = project.state()
         params = project.params()
@@ -209,7 +216,10 @@ class Runner:
                     "seconds": 0.0,
                 }
                 continue
-            blocked = [n for n in step.needs if state["steps"].get(n, {}).get("status") != "ok"]
+            unmet = [n for n in step.needs if state["steps"].get(n, {}).get("status") != "ok"]
+            passable = [n for n in unmet if past_gates and state["steps"].get(n, {}).get("completed")
+                        and state["steps"][n]["status"] == Status.failed_validation.value]  # fmt: skip
+            blocked = [n for n in unmet if n not in passable]
             input_hash, inputs = self.input_hash(sid, state)
             if not force and not blocked and self.fresh(sid, state):
                 record[sid] = {
@@ -223,6 +233,11 @@ class Runner:
                 (project.root / rel).unlink(missing_ok=True)
             ctx = Ctx(project, params, sid, step.title, project.file.seed, progress=progress)
             started = time.perf_counter()
+            completed = False
+            if passable:
+                ctx.notes.append(
+                    "ran on results that missed a blocking gate in: " + ", ".join(passable)
+                )
             if blocked:
                 status = Status.not_run
                 ctx.notes.append(f"not run: waiting on {', '.join(blocked)}")
@@ -232,6 +247,9 @@ class Runner:
                 try:
                     step.run(ctx)
                     status = _status_of(ctx.gates)
+                    completed = True
+                    if passable and status == Status.ok:  # built on a missed gate: never plain ok
+                        status = Status.failed_validation
                 except MissingData as exc:
                     status = Status.missing_data
                     ctx.notes.append(f"missing data: {exc}")
@@ -255,6 +273,7 @@ class Runner:
             state["steps"][sid] = {
                 "input_hash": input_hash,
                 "status": status.value,
+                "completed": completed,
                 "outputs": {rel: io.sha256_file(project.root / rel) for rel in sorted(ctx.written)},
             }
             project.save_state(state)

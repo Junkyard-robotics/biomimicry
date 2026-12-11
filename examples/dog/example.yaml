@@ -1,26 +1,43 @@
 schema_version: '1.0'
 name: dog
 title: Dog walking (first real example)
-description: A dog filmed walking from both sides, with repeated unsynchronised walking passes.
+description: 'A dog filmed walking past a hand-held phone, left side to the camera: three short passes of the same
+  walk, pooled.'
 subject_class: quadruped
 detector: auto
-primary: null
-capture_sets: []
-waiting_for: declared footage rights and keypoints for the filmed passes
+primary: a
+capture_sets:
+- id: a
+  mode: A
+  calibration: null
+  title: One side, three walking passes pooled
 clip_inputs:
-  'WhatsApp Video 2026-12-11 at 3.08.07 PM.mp4': {sequence: sequence_1, rotation_ccw: 90}
-  'WhatsApp Video 2026-12-11 at 3.08.12 PM.mp4': {sequence: sequence_2}
-  sequence_1.mp4: {rotation_ccw: 90}
+  WhatsApp Video 2026-12-11 at 3.08.07 PM.mp4:
+    sequence: sequence_1
+    rotation_ccw: 90
+  WhatsApp Video 2026-12-11 at 3.08.12 PM.mp4:
+    sequence: sequence_2
+  sequence_1.mp4:
+    rotation_ccw: 90
 clip_reviews:
   sequence_1:
     reject:
-      - [67, 156, "Visual review: sustained backward head turn and irregular steps"]
+    - - 67
+      - 156
+      - 'Visual review: sustained backward head turn and irregular steps'
     previews:
-      - frames: [3745, 3806]
-        note: Forward profile with visible fore and hind paws.
-      - frames: [5155, 5222]
-        note: Forward profile with clear paw movement through the middle of the pass.
+    - frames:
+      - 3745
+      - 3806
+      note: Forward profile with visible fore and hind paws.
+    - frames:
+      - 5155
+      - 5222
+      note: Forward profile with clear paw movement through the middle of the pass.
   sequence_2:
     previews:
-      - frames: [155, 190]
-        note: Short portrait excerpt with a forward profile and clear footfalls.
+    - frames:
+      - 155
+      - 190
+      note: Short portrait excerpt with a forward profile and clear footfalls.
+status: ready

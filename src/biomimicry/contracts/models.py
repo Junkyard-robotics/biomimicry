@@ -66,7 +66,14 @@ class Source(Model):
     t0_s: float | None = Field(default=None, description="Start time on the shared timeline")
     notes: str | None = None
     sidecar: str | None = None
-    public_safe: bool = False
+    public_safe: bool = Field(
+        default=False,
+        description="The file may be published as it is: nobody is visible, or everyone visible is masked or has agreed",
+    )
+    consent: str | None = Field(
+        default=None,
+        description="Who is visible in the published file and their agreement to appear",
+    )
 
 
 class Sources(Model):

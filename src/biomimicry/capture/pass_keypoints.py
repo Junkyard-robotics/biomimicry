@@ -33,8 +33,6 @@ def refine(sidecar: dict, xy, conf, subject, height) -> tuple[dict, np.ndarray]:
     root = [names.index(k) for k in subject.root.points]
     affected = np.zeros(conf.shape, dtype=bool)
     for i, people in enumerate(sidecar["person_boxes"]):
-        if not people:
-            affected[i] = True
         for p in people:
             box = np.asarray(p)
             # Match the person mask in the footage supplied to the detector.

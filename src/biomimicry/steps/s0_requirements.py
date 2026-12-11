@@ -11,7 +11,7 @@ from biomimicry.capture import detectors
 from biomimicry.capture.cameras import nominal_angles
 from biomimicry.contracts import Origin, Status, weakest
 from biomimicry.contracts.models import Capture, CaptureView
-from biomimicry.project import Ctx, MissingData, Project
+from biomimicry.project import Ctx, MissingData, Project, io
 
 
 def reads(project: Project) -> list[Path]:
@@ -21,6 +21,11 @@ def reads(project: Project) -> list[Path]:
         project.path("requirements.yaml"),
         project.path("sources.yaml"),
     ]
+
+
+def _shows_people(base: Path, source) -> bool:
+    sidecar = base / source.sidecar
+    return sidecar.exists() and any(io.read_json(sidecar).get("person_boxes") or [])
 
 
 def run(ctx: Ctx) -> None:
@@ -59,7 +64,15 @@ def run(ctx: Ctx) -> None:
         grouped[source.view].append(source)
     prepared = [s for s in sources if s.sidecar]
     if any(s.origin != Origin.filmed or not s.public_safe for s in prepared):
-        raise ValueError("walking passes require origin filmed and a person-masked source")
+        raise ValueError(
+            "walking passes require origin filmed and a file declared safe to publish (public_safe)"
+        )
+    unstated = [s.file for s in prepared if _shows_people(project.media_dir, s) and not s.consent]
+    if unstated:  # declared safe to publish with a person located in it and no consent on record
+        ctx.notes.append(
+            "a person is located in these passes and no consent is recorded: the published files must be "
+            "the masked versions (" + ", ".join(unstated) + ")"
+        )
     if any(not (s.owner and s.licence) for s in prepared):
         raise MissingData(
             "declare footage owner and licence in requirements.yaml and regenerate the clips"

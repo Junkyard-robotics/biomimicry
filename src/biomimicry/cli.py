@@ -112,13 +112,15 @@ def clips(
 @app.command()
 def run(project: ProjectArg, until: Annotated[str | None, typer.Option(help="Last step to run, e.g. s3.")] = None,
         mode: Annotated[str | None, typer.Option(help="Set the capture mode first: auto, A, B or C.")] = None,
-        force: Annotated[bool, typer.Option(help="Rerun steps even when their inputs did not change.")] = False, as_json: Json = False) -> None:  # fmt: skip
+        force: Annotated[bool, typer.Option(help="Rerun steps even when their inputs did not change.")] = False,
+        past_gates: Annotated[bool, typer.Option("--past-gates", help="Go on after a missed blocking gate; the miss stays reported and the status stays failed_validation.")] = False,
+        as_json: Json = False) -> None:  # fmt: skip
     """Run the dependency graph; only stale steps rerun."""
 
     def go():
         if mode:
             api.set_value(project, "capture_mode", mode)
-        return api.run(project, until, force, _progress(as_json))
+        return api.run(project, until, force, _progress(as_json), past_gates)
 
     _finish(_guard(go, as_json), as_json, _steps)
 

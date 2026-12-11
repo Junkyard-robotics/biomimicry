@@ -1,2 +1,57 @@
+# The person box of each sidecar is masked on the copy given to the keypoint detector only.
 schema_version: '1.0'
-sources: []
+sources:
+- file: media/public/pass_01_side_left.mp4
+  view: side_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard Robotics (filmed by the repository owner)
+  licence: CC-BY-4.0
+  origin: filmed
+  capture_set: a
+  tool: null
+  tool_terms: null
+  prompt: null
+  fps: 60.0
+  t0_s: null
+  notes: Walking pass, frames 3745 to 3806 of the recording. Hand-held phone, dog on a lead.
+  sidecar: media/sidecars/pass_01_side_left.json
+  public_safe: true
+  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
+    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.
+- file: media/public/pass_02_side_left.mp4
+  view: side_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard Robotics (filmed by the repository owner)
+  licence: CC-BY-4.0
+  origin: filmed
+  capture_set: a
+  tool: null
+  tool_terms: null
+  prompt: null
+  fps: 60.0
+  t0_s: null
+  notes: Walking pass, frames 5155 to 5222 of the recording. Hand-held phone, dog on a lead.
+  sidecar: media/sidecars/pass_02_side_left.json
+  public_safe: true
+  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
+    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.
+- file: media/public/pass_03_side_left.mp4
+  view: side_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard Robotics (filmed by the repository owner)
+  licence: CC-BY-4.0
+  origin: filmed
+  capture_set: a
+  tool: null
+  tool_terms: null
+  prompt: null
+  fps: 60.0
+  t0_s: null
+  notes: Walking pass, frames 155 to 190 of the recording. Hand-held phone, dog on a lead.
+  sidecar: media/sidecars/pass_03_side_left.json
+  public_safe: true
+  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
+    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.

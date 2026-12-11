@@ -194,12 +194,20 @@ def run(ctx: Ctx) -> None:
         ctx.notes.append("segment radius from the template for: " + ", ".join(from_template))
 
     # -- files ----------------------------------------------------------------------------
+    inferred: set[str] = set()  # joints no detector marked: placed in the keypoint step
+    for cv in capture.views:
+        flags = project.load_arrays(f"keypoints/{cv.view}.npz").get("inferred")
+        if flags is not None:
+            inferred |= {n for n, f in zip(template.keypoints, flags, strict=False) if f}
     joints = []
     for k in template.keypoints:
         if k in rest_m:
             j = names.index(k)
+            guessed = k in inferred
             joints.append(SkeletonJoint(id=k, link=subject.link_of(k).id if k not in subject.root.points else subject.root.id, present=True,
-                                        rest_position_m=q(rest_m[k], "m", len_prov, float(np.mean(conf[:, j])), inputs=views)))  # fmt: skip
+                                        rest_position_m=q(rest_m[k], "m", weakest(Provenance.inferred, len_prov) if guessed else len_prov,
+                                                          float(np.mean(conf[:, j])), inputs=views,
+                                                          note="not marked by the detector: placed from the trunk frame and a constant bone length" if guessed else None)))  # fmt: skip
         else:
             joints.append(SkeletonJoint(id=k, link=template.link_of(k).id if k not in template.root.points else template.root.id, present=False,
                                         rest_position_m=q(None, "m", Provenance.inferred, None, note="no view provides this keypoint")))  # fmt: skip

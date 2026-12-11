@@ -86,18 +86,31 @@ detectors:
       neck_end: neck_base
       tail_base: tail_base
       tail_end: tail_tip
-      front_left_thai: shoulder_l
-      front_left_knee: elbow_l
+      # Checked by eye on filmed dog frames: the detector's upper leg point sits where the leg
+      # leaves the body (elbow, stifle) and its middle point on the next joint down (carpus, hock).
+      front_left_thai: elbow_l
+      front_left_knee: wrist_l
       front_left_paw: fore_paw_l
-      front_right_thai: shoulder_r
-      front_right_knee: elbow_r
+      front_right_thai: elbow_r
+      front_right_knee: wrist_r
       front_right_paw: fore_paw_r
-      back_left_thai: hip_l
-      back_left_knee: knee_l
+      back_left_thai: knee_l
+      back_left_knee: hock_l
       back_left_paw: hind_paw_l
-      back_right_thai: hip_r
-      back_right_knee: knee_r
+      back_right_thai: knee_r
+      back_right_knee: hock_r
       back_right_paw: hind_paw_r
+    infer:               # joints this detector does not mark, placed from the ones it does
+      frame: [tail_base, head_base]
+      confidence: 0.35
+      bone_lengths:      # hand-measured lengths in requirements.yaml that replace the template ratio
+        shoulder: [upper_arm_length_m, forearm_length_m]
+        hip: [thigh_length_m, shank_length_m]
+      joints:
+        shoulder_l: {next: elbow_l, then: wrist_l, lengths: shoulder}
+        shoulder_r: {next: elbow_r, then: wrist_r, lengths: shoulder}
+        hip_l: {next: knee_l, then: hock_l, lengths: hip}
+        hip_r: {next: knee_r, then: hock_r, lengths: hip}
 alternatives:
   - {id: scapula_fixed, description: "Shoulder centre fixed on the trunk", prior: 0.7, selected: true}
   - {id: scapula_sliding, description: "Shoulder centre slides on the rib cage (not fitted in v1)", prior: 0.3, selected: false}
