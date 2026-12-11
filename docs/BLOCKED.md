@@ -25,9 +25,38 @@ interpreter with DeepLabCut 3 (the smoke test passed on this machine, see `docs/
 `make e2e`. Expect to look at the contact sheet first: real detections on a real dog have not been through
 this pipeline yet.
 
-## 2. The detector has not been tried on a real animal
+## 2. First trial on real footage: the pipeline stops at the motion step
+
+Three short left-side passes of the dog were tried on the working machine only (rights not declared, so
+nothing from them is here: no clip, no keypoints, no picture). What the trial showed:
+
+| | Result |
+|---|---|
+| Detector | runs; median confidence 0.83 to 0.86 on the points it has |
+| Points it does not have | wrist and hock, on all four legs: the detector marks three points per leg (top, middle joint, paw), the subject config expects four |
+| Gait period | two passes of 1.8 cycles: 0.53 s and 0.56 s, repeat strength 0.97 and 0.98. The third pass holds about one cycle and is refused |
+| Cycles per view (needs 3) | 1.8 and 1.9: **missed** |
+| Bone symmetry (at most 0.10) | 0.20: **missed** |
+| Inverse-kinematics residual (at most 0.05 of body length) | 0.15: **missed** |
+| Foot slip (at most 0.05 of stride) | 0.13 and 0.31: **missed** |
+| Contact at ground height (at least 0.90) | 0.73 and 0.78: **missed** |
+| Kinematic identification, shell, showcase | not run: they wait on the motion step |
+
+So there is still no dog result. Two causes, in order of weight:
+
+1. **A leg with a point missing.** With no wrist or hock, each leg is seen as two segments where the model
+   has three, and one view cannot place the missing joint. The honest fix is in the subject config and the
+   skeleton step (fit the leg the detector can see, mark the unseen joint as not observed), or a detector
+   that marks those joints. Neither is done.
+2. **Short passes.** Fewer than two cycles per pass gives one cycle and no spread across cycles. Pooling
+   several passes of the same side would give the three cycles the gate asks for.
+
+What the trial did change in this version: clips shorter than two periods no longer stop with an error
+(`docs/decisions/auto.md`, 25), so the report now shows the gates above.
+
+## 3. The detector's point names on a real animal
 
 **Needs:** any real clip. **Effect:** the mapping from the detector's point names to ours
 (`detectors.superanimal_quadruped.map` in `subjects/quadruped.yaml`) has been checked against the names the
 detector really returns (all 17 mapped names exist among its 39), but not against anatomy on a real animal:
-whether its "thigh" point sits where our hip joint centre is, for example, can only be judged on footage.
+whether its "thigh" point sits where our hip joint centre is, for example, can only be judged on footage. The trial above was looked at through numbers only; nobody has compared the points with anatomy on the frames yet.

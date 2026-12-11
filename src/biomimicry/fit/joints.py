@@ -124,6 +124,23 @@ def _finish(model: str, Q: np.ndarray, A: np.ndarray, B: np.ndarray, bone, s_ben
     return fit
 
 
+def _signed(P: np.ndarray) -> np.ndarray:
+    """Principal directions with a fixed sign: a singular vector is only known up to its sign.
+
+    The largest component of each of the first two directions is made positive (a small margin
+    keeps the choice stable when two components are nearly equal); the third completes a right
+    hand. Without this the same data can give an axis and its opposite from one run to the next.
+    """
+    out = np.array(P, dtype=float)
+    for c in range(2):
+        v = out[:, c]
+        lead = int(np.argmax(np.abs(v) * np.array([1.0 + 2e-6, 1.0 + 1e-6, 1.0])))
+        if v[lead] < 0:
+            out[:, c] = -v
+    out[:, 2] = np.cross(out[:, 0], out[:, 1])
+    return out
+
+
 def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s_roll: np.ndarray,
               start: tuple[np.ndarray, np.ndarray] | None = None, harmonics: int | None = None,
               floor: float = 1e-9) -> JointFit:  # fmt: skip
@@ -138,7 +155,7 @@ def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s
         s_bend**2 + (r @ bone) ** 2 / np.maximum(np.sum(r**2, -1), 1e-12) * (s_roll**2 - s_bend**2)
     )
     _, _, vt = np.linalg.svd((r - r.mean(0)) * w[:, None], full_matrices=False)
-    P = vt.T * np.sign(np.linalg.det(vt))
+    P = _signed(vt.T)
     if model == "ball":
         return _finish(model, Q, mean @ P, P.T, bone, s_bend, s_roll, harmonics, floor)
 

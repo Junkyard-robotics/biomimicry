@@ -50,3 +50,32 @@ def test_motion_arrays_are_complete(project_a):
     assert (
         np.abs(arrays["fk_positions"] - arrays["positions"]).max() < 0.05 * TRUTH["body_length_m"]
     )
+
+
+def test_short_pass_gives_a_period_and_one_cycle():
+    """A pass of about one and a half cycles (usual for filmed animals) still yields a cycle."""
+    import numpy as np
+
+    from biomimicry.capture import cycle as cyc
+
+    period, frames = 37.0, 60  # 1.6 cycles
+    t = np.arange(frames) / period
+    rng = np.random.default_rng(3)
+    legs = [0.0, 0.5, 0.25, 0.75]
+    tracks = np.zeros((frames, 6, 2))
+    tracks[:, 0, 0], tracks[:, 1, 0] = -1.0, 1.0  # two trunk points
+    for j, lag in enumerate(legs):
+        a = 2 * np.pi * (t - lag)
+        tracks[:, 2 + j, 0] = 0.6 * np.sin(a) + 0.15 * np.sin(2 * a)
+        tracks[:, 2 + j, 1] = -1.0 + 0.2 * np.maximum(0.0, np.cos(a))
+    tracks += rng.normal(0, 0.01, tracks.shape)
+    conf = np.ones(tracks.shape[:2])
+    signals = tracks[:, 2:].reshape(frames, -1)
+    found, strength = cyc.estimate_period(signals)
+    assert abs(found - period) / period < 0.05 and strength > 0.8
+    c = cyc.extract_cycle(
+        tracks, conf, [2, 3, 4, 5], 2, 64, np.array([0.0, -1.0]), np.array([1.0, 0.0])
+    )
+    assert len(c.stack) == 1 and np.isfinite(c.mean[:, 2:]).all() and 1.4 < c.cycles < 1.8
+    noise = rng.normal(0, 1, (frames, 8))
+    assert not np.isfinite(cyc.estimate_period(noise)[0]) or cyc.estimate_period(noise)[1] < 0.6
