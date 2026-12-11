@@ -117,11 +117,11 @@ def test_keys_and_tour_take_over(page):
         lambda: page.keyboard.press("Shift"),
     ):
         page.click("#btn-tour")
-        page.wait_for_timeout(150)
-        assert page.evaluate(tour_on) and page.evaluate(chip)
+        page.wait_for_function(f"{tour_on} && {chip}", timeout=5000)
         take_over()
-        page.wait_for_timeout(50)
-        assert not page.evaluate(tour_on) and not page.evaluate(chip)
+        page.wait_for_function(
+            f"!({tour_on}) && !({chip})", timeout=5000
+        )  # no fixed wait: slow machines
     # one beat of the tour inspects a joint of the kinematic graph, the others select nothing
     duration = page.evaluate("window.viewer.tourDuration")
     picked = set()
