@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · Junkyard Biomimicry</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand"><span class="logo">JY</span><span><b id="p-name"></b><small id="p-sub"></small></span></div>
+    <div id="status-line"></div>
+    <div class="top-actions">
+      <button id="btn-tour" title="Play the guided tour">Guided tour</button>
+      <button id="btn-report" title="Gates and explanations">Report</button>
+    </div>
+  </header>
+  <aside id="left">
+    <section>
+      <h3>Stage</h3>
+      <div id="stages" class="seg"></div>
+      <label class="row"><input type="checkbox" id="compare"> compare with <select id="compare-stage"></select></label>
+    </section>
+    <section>
+      <h3>Layers</h3>
+      <div id="layers"></div>
+    </section>
+    <section>
+      <h3>Robot shell <span class="tag concept">concept</span></h3>
+      <div id="shell-modes" class="seg"></div>
+      <label class="row">explode <input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
+      <label class="row"><input type="checkbox" id="isolate"> isolate selected</label>
+      <label class="row"><input type="checkbox" id="overlaps" checked> highlight overlaps</label>
+    </section>
+    <section>
+      <h3>Provenance</h3>
+      <div id="legend"></div>
+    </section>
+  </aside>
+  <main id="stage"><canvas id="gl"></canvas>
+    <div id="hud"><div id="scalebar"><i></i><span></span></div><div id="target"></div></div>
+    <div id="caption"></div>
+    <div id="split-labels"><span></span><span></span></div>
+  </main>
+  <aside id="right">
+    <section id="summary"></section>
+    <section id="selection"><h3>Selection</h3><p class="muted">Click a joint, a link or a cover.</p></section>
+  </aside>
+  <footer id="bottom">
+    <div id="transport">
+      <button id="play" aria-label="Play or pause">❚❚</button>
+      <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25" selected>0.25×</option><option value="0.1">0.1×</option></select>
+      <input type="range" id="phase" min="0" max="1" step="0.001" value="0" aria-label="Phase of the cycle">
+      <output id="phase-out"></output>
+    </div>
+    <div id="tracks"><div id="videos"></div><div id="curves"><canvas id="curve"></canvas></div></div>
+  </footer>
+</div>
+<dialog id="report"><div class="dlg-head"><h2>Report</h2><button id="report-close">Close</button></div><div id="report-body"></div></dialog>
+<script>/*__THREE__*/</script>
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>
