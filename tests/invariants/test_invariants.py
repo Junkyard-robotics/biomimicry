@@ -174,6 +174,9 @@ V7_STRICT = ("skeleton.json", "motion.json", "gait.json", "cameras.json", "captu
 NUMBER = re.compile(r"-?\d+\.?\d*(?:[eE][-+]?\d+)?")
 
 
+HASH = re.compile(r"sha256:[0-9a-f]{64}")
+
+
 def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
     """None when two outputs of the kinematics step agree apart from the last stored digit."""
     if name.endswith(".npz"):
@@ -188,7 +191,8 @@ def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
         return None
     if name.endswith(".glb"):
         return None if len(one) == len(two) else "different size"
-    x, y = one.decode(), two.decode()
+    # a file that records the hashes of the files above differs wherever they do
+    x, y = (HASH.sub("sha256:#", t.decode()) for t in (one, two))
     if NUMBER.sub("#", x) != NUMBER.sub("#", y):
         return "text differs outside the numbers"
     for u, v in zip(NUMBER.findall(x), NUMBER.findall(y), strict=True):
