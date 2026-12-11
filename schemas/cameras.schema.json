@@ -1,0 +1,269 @@
+{
+  "$defs": {
+    "CameraRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "azimuth_deg": {
+          "title": "Azimuth Deg",
+          "type": "number"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "elevation_deg": {
+          "title": "Elevation Deg",
+          "type": "number"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Flags",
+          "type": "array"
+        },
+        "focal_px": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Focal Px"
+        },
+        "how": {
+          "enum": [
+            "calibrated",
+            "given",
+            "nominal",
+            "refined"
+          ],
+          "title": "How",
+          "type": "string"
+        },
+        "model": {
+          "enum": [
+            "scaled_orthographic",
+            "pinhole"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Offset"
+        },
+        "phase_shift_cycle": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phase Shift Cycle"
+        },
+        "principal_px": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Principal Px"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "reprojection_rms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of body length",
+          "title": "Reprojection Rms"
+        },
+        "rotation": {
+          "description": "World to camera, rows right/down/forward",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Rotation",
+          "type": "array"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Image units per model unit",
+          "title": "Scale"
+        },
+        "translation_m": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Translation M"
+        },
+        "view": {
+          "title": "View",
+          "type": "string"
+        },
+        "weight": {
+          "description": "Fusion weight factor after provenance and gates",
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "view",
+        "model",
+        "how",
+        "rotation",
+        "azimuth_deg",
+        "elevation_deg",
+        "weight",
+        "provenance",
+        "confidence"
+      ],
+      "title": "CameraRecord",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/cameras.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "cameras": {
+      "items": {
+        "$ref": "#/$defs/CameraRecord"
+      },
+      "title": "Cameras",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "mode": {
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "meta",
+    "mode",
+    "unit",
+    "cameras"
+  ],
+  "title": "Cameras",
+  "type": "object"
+}

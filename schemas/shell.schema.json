@@ -1,0 +1,186 @@
+{
+  "$defs": {
+    "Cover": {
+      "additionalProperties": false,
+      "properties": {
+        "collision_role": {
+          "const": "none",
+          "default": "none",
+          "title": "Collision Role",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "explode": {
+          "description": "View-only offset direction times distance, link frame",
+          "items": {
+            "type": "number"
+          },
+          "title": "Explode",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "head",
+            "trunk",
+            "limb",
+            "joint_cap"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "link": {
+          "title": "Link",
+          "type": "string"
+        },
+        "mass_role": {
+          "const": "none",
+          "default": "none",
+          "title": "Mass Role",
+          "type": "string"
+        },
+        "node": {
+          "description": "Mesh node in shell.glb",
+          "title": "Node",
+          "type": "string"
+        },
+        "overlaps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Overlaps",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "default": "designed"
+        },
+        "status": {
+          "const": "concept",
+          "default": "concept",
+          "title": "Status",
+          "type": "string"
+        },
+        "trimmed_m": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Trimmed M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "link",
+        "kind",
+        "node",
+        "explode"
+      ],
+      "title": "Cover",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/shell.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "covers": {
+      "items": {
+        "$ref": "#/$defs/Cover"
+      },
+      "title": "Covers",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "overlap_pairs": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Overlap Pairs",
+      "type": "array"
+    },
+    "status": {
+      "const": "concept",
+      "default": "concept",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "meta",
+    "note",
+    "covers"
+  ],
+  "title": "Shell",
+  "type": "object"
+}

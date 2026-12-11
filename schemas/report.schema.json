@@ -1,0 +1,232 @@
+{
+  "$defs": {
+    "Gate": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking": {
+          "default": false,
+          "title": "Blocking",
+          "type": "boolean"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status"
+      ],
+      "title": "Gate",
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "failed_validation",
+        "missing_data",
+        "not_run",
+        "not_available"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "StepReport": {
+      "additionalProperties": false,
+      "properties": {
+        "gates": {
+          "items": {
+            "$ref": "#/$defs/Gate"
+          },
+          "title": "Gates",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "numbers": {
+          "additionalProperties": true,
+          "title": "Numbers",
+          "type": "object"
+        },
+        "research_only": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Research Only",
+          "type": "array"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seconds"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step",
+        "title",
+        "status"
+      ],
+      "title": "StepReport",
+      "type": "object"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/report.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "blocking_failures": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Blocking Failures",
+      "type": "array"
+    },
+    "missed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missed",
+      "type": "array"
+    },
+    "mode": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Mode"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "research_only_components": {
+      "items": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "title": "Research Only Components",
+      "type": "array"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/StepReport"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "wording": {
+      "title": "Wording",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project",
+    "mode",
+    "status",
+    "steps",
+    "blocking_failures",
+    "missed",
+    "research_only_components",
+    "wording"
+  ],
+  "title": "Report",
+  "type": "object"
+}

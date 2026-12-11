@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Q": {
+      "additionalProperties": false,
+      "description": "A quantity: value, unit, where it comes from and how far to trust it.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "inputs": {
+          "description": "Views or files that contributed",
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "spread": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1-sigma spread, same unit as value",
+          "title": "Spread"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "provenance"
+      ],
+      "title": "Q",
+      "type": "object"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/requirements.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "intended_function": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Intended Function"
+    },
+    "known_dimensions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Q"
+      },
+      "description": "Dimensions of the subject, by hand or declared",
+      "title": "Known Dimensions",
+      "type": "object"
+    },
+    "mass_kg": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Q"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "motion_intent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Motion Intent"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target_scale": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Q"
+      },
+      "description": "Named target dimensions of the robot",
+      "title": "Target Scale",
+      "type": "object"
+    },
+    "unknowns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unknowns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "Requirements",
+  "type": "object"
+}

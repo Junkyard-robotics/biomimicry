@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          uv sync
+          uv run playwright install --with-deps chromium
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Schemas are current
+        run: uv run jy-bio schemas --check
+      - name: Privacy check
+        run: uv run jy-bio privacy-check
+      - name: Tests
+        run: uv run pytest
+      - name: End to end (every example, with viewer checks)
+        run: make e2e-check
+      - name: Contact sheets and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contact-sheets-and-screenshots
+          path: |
+            build/e2e/summary.json
+            build/e2e/*/view/contact_sheet.jpg
+            build/e2e/*/view/screenshots/*.png
+            build/e2e/*/report.md
+          if-no-files-found: warn

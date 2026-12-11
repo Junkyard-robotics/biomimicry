@@ -1,0 +1,13 @@
+schema_version: '1.0'
+name: dog
+title: Dog walking (first real example)
+description: 'A dog filmed walking from the side, with extra views. The folder is ready; the clips have not been
+  added yet, so every step reports missing data and nothing is substituted.
+
+  '
+subject_class: quadruped
+detector: auto
+primary: null
+capture_sets: []
+status: missing_data
+waiting_for: a filmed side view and the extra views, with their owner, licence and origin (see media/README.md)

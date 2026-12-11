@@ -1,0 +1,521 @@
+{
+  "$defs": {
+    "Ambiguity": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "joint": {
+          "title": "Joint",
+          "type": "string"
+        },
+        "parameter": {
+          "title": "Parameter",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "small_range",
+            "synthetic_only",
+            "bootstrap_spread",
+            "close_alternative",
+            "unobserved_axis"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "joint",
+        "parameter",
+        "reason",
+        "detail"
+      ],
+      "title": "Ambiguity",
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/Coordinate"
+          },
+          "title": "Coordinates",
+          "type": "array"
+        },
+        "degenerate": {
+          "default": false,
+          "description": "One coordinate does not move: a simpler model covers this one, and its spare axis is arbitrary, so no parameters are stored",
+          "title": "Degenerate",
+          "type": "boolean"
+        },
+        "dof": {
+          "title": "Dof",
+          "type": "integer"
+        },
+        "home": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fixed child rotation (rotvec)",
+          "title": "Home"
+        },
+        "model": {
+          "enum": [
+            "fixed",
+            "hinge",
+            "universal",
+            "ball",
+            "free"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "prior": {
+          "title": "Prior",
+          "type": "number"
+        },
+        "residual_deg": {
+          "title": "Residual Deg",
+          "type": "number"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "dof",
+        "residual_deg",
+        "score",
+        "prior"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "Coordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "axis_child": {
+          "description": "Unit axis in the child link frame",
+          "items": {
+            "type": "number"
+          },
+          "title": "Axis Child",
+          "type": "array"
+        },
+        "axis_parent": {
+          "description": "Unit axis in the parent link frame",
+          "items": {
+            "type": "number"
+          },
+          "title": "Axis Parent",
+          "type": "array"
+        },
+        "axis_spread_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Axis Spread Deg"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "observed_range_deg": {
+          "description": "Lowest and highest angle seen",
+          "items": {
+            "type": "number"
+          },
+          "title": "Observed Range Deg",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "trajectory_deg": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Trajectory Deg",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "axis_parent",
+        "axis_child",
+        "observed_range_deg",
+        "trajectory_deg",
+        "confidence",
+        "provenance"
+      ],
+      "title": "Coordinate",
+      "type": "object"
+    },
+    "GraphJoint": {
+      "additionalProperties": false,
+      "properties": {
+        "ambiguous": {
+          "title": "Ambiguous",
+          "type": "boolean"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "child": {
+          "title": "Child",
+          "type": "string"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/Coordinate"
+          },
+          "title": "Coordinates",
+          "type": "array"
+        },
+        "home": {
+          "description": "Child rotation at zero coordinates (rotvec)",
+          "items": {
+            "type": "number"
+          },
+          "title": "Home",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Score gap to the runner-up",
+          "title": "Margin"
+        },
+        "origin_m": {
+          "description": "Position in the parent link frame, rest pose",
+          "items": {
+            "type": "number"
+          },
+          "title": "Origin M",
+          "type": "array"
+        },
+        "parent": {
+          "title": "Parent",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "residual_deg": {
+          "title": "Residual Deg",
+          "type": "number"
+        },
+        "type": {
+          "enum": [
+            "fixed",
+            "hinge",
+            "universal",
+            "ball",
+            "free"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "parent",
+        "child",
+        "type",
+        "origin_m",
+        "home",
+        "coordinates",
+        "confidence",
+        "provenance",
+        "residual_deg",
+        "margin",
+        "reason",
+        "candidates",
+        "ambiguous"
+      ],
+      "title": "GraphJoint",
+      "type": "object"
+    },
+    "GraphLink": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "credibility": {
+          "description": "Share of its quantities that are observed or measured",
+          "title": "Credibility",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Length M"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent"
+        },
+        "points_m": {
+          "additionalProperties": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Points M",
+          "type": "object"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "radius_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Radius M"
+        },
+        "tip_m": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tip position in the link frame",
+          "title": "Tip M"
+        }
+      },
+      "required": [
+        "id",
+        "parent",
+        "tip_m",
+        "length_m",
+        "radius_m",
+        "provenance",
+        "confidence",
+        "credibility"
+      ],
+      "title": "GraphLink",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Carried by every project file (V3).",
+      "properties": {
+        "input_hash": {
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input file -> sha256",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "input_hash"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "observed",
+        "inferred",
+        "synthetic",
+        "measured",
+        "designed",
+        "simulated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/kinematic_graph.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "ambiguities": {
+      "items": {
+        "$ref": "#/$defs/Ambiguity"
+      },
+      "title": "Ambiguities",
+      "type": "array"
+    },
+    "dof": {
+      "title": "Dof",
+      "type": "integer"
+    },
+    "joints": {
+      "items": {
+        "$ref": "#/$defs/GraphJoint"
+      },
+      "title": "Joints",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/GraphLink"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "root": {
+      "title": "Root",
+      "type": "string"
+    },
+    "root_trajectory": {
+      "additionalProperties": {
+        "items": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "description": "Root position (m) and rotation vector per sample; stride added per cycle",
+      "title": "Root Trajectory",
+      "type": "object"
+    },
+    "stride_m": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Stride M",
+      "type": "array"
+    },
+    "unit": {
+      "default": "m",
+      "title": "Unit",
+      "type": "string"
+    },
+    "validation": {
+      "additionalProperties": true,
+      "title": "Validation",
+      "type": "object"
+    },
+    "workspace": {
+      "additionalProperties": true,
+      "title": "Workspace",
+      "type": "object"
+    }
+  },
+  "required": [
+    "meta",
+    "root",
+    "root_trajectory",
+    "stride_m",
+    "links",
+    "joints",
+    "dof",
+    "ambiguities",
+    "validation",
+    "workspace"
+  ],
+  "title": "KinematicGraph",
+  "type": "object"
+}

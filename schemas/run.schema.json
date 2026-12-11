@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "Status": {
+      "enum": [
+        "ok",
+        "failed_validation",
+        "missing_data",
+        "not_run",
+        "not_available"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/run.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "command": {
+      "title": "Command",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    },
+    "steps": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Steps",
+      "type": "object"
+    },
+    "versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Versions",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "command",
+    "params",
+    "seed",
+    "versions",
+    "steps",
+    "status"
+  ],
+  "title": "RunRecord",
+  "type": "object"
+}

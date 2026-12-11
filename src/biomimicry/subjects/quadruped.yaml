@@ -1,0 +1,104 @@
+# Quadruped subject class: template skeleton and everything that depends on the subject.
+# The template is Junkyard's own and is dedicated to the public domain (CC0-1.0).
+# Frame: x forward, y left, z up. Rest positions are in body lengths (shoulder line to hip line),
+# measured from the trunk centre, standing.
+schema_version: "1.0"
+id: quadruped
+template:
+  id: quadruped_generic_v1
+  licence: CC0-1.0
+reference_length:
+  name: body_length
+  between: [[shoulder_l, shoulder_r], [hip_l, hip_r]]
+dimensions:            # named dimensions a person can give by hand, as point sets
+  body_length: {between: [[shoulder_l, shoulder_r], [hip_l, hip_r]]}
+  shoulder_height: {height_of: [shoulder_l, shoulder_r]}
+  hip_height: {height_of: [hip_l, hip_r]}
+  elbow_height: {height_of: [elbow_l, elbow_r]}
+  knee_height: {height_of: [knee_l, knee_r]}
+default_scale_m: 0.5   # body length used when nothing else sets the scale (tagged synthetic)
+rest:
+  shoulder_l: [0.50, 0.13, -0.05]
+  shoulder_r: [0.50, -0.13, -0.05]
+  hip_l: [-0.50, 0.11, 0.03]
+  hip_r: [-0.50, -0.11, 0.03]
+  neck_base: [0.55, 0.0, 0.16]
+  tail_base: [-0.62, 0.0, 0.10]
+  head_base: [0.85, 0.0, 0.42]
+  nose: [1.15, 0.0, 0.34]
+  tail_tip: [-1.05, 0.0, 0.02]
+  elbow_l: [0.38, 0.13, -0.33]
+  elbow_r: [0.38, -0.13, -0.33]
+  wrist_l: [0.42, 0.13, -0.67]
+  wrist_r: [0.42, -0.13, -0.67]
+  fore_paw_l: [0.44, 0.13, -0.83]
+  fore_paw_r: [0.44, -0.13, -0.83]
+  knee_l: [-0.36, 0.11, -0.27]
+  knee_r: [-0.36, -0.11, -0.27]
+  hock_l: [-0.56, 0.11, -0.58]
+  hock_r: [-0.56, -0.11, -0.58]
+  hind_paw_l: [-0.52, 0.11, -0.83]
+  hind_paw_r: [-0.52, -0.11, -0.83]
+links:
+  - {id: trunk, parent: null, points: [shoulder_l, shoulder_r, hip_l, hip_r, neck_base, tail_base], radius: 0.17, cover: trunk}
+  - {id: neck, parent: trunk, origin: neck_base, tip: head_base, joint: neck_joint, expected: hinge, radius: 0.10, cover: limb}
+  - {id: head, parent: neck, origin: head_base, tip: nose, joint: head_joint, expected: fixed, radius: 0.09, cover: head}
+  - {id: tail, parent: trunk, origin: tail_base, tip: tail_tip, joint: tail_joint, expected: hinge, radius: 0.03, cover: limb}
+  - {id: upper_arm_l, parent: trunk, origin: shoulder_l, tip: elbow_l, joint: shoulder_joint_l, expected: universal, radius: 0.07, cover: limb}
+  - {id: forearm_l, parent: upper_arm_l, origin: elbow_l, tip: wrist_l, joint: elbow_joint_l, expected: hinge, radius: 0.045, cover: limb}
+  - {id: metacarpus_l, parent: forearm_l, origin: wrist_l, tip: fore_paw_l, joint: wrist_joint_l, expected: hinge, radius: 0.035, cover: limb}
+  - {id: upper_arm_r, parent: trunk, origin: shoulder_r, tip: elbow_r, joint: shoulder_joint_r, expected: universal, radius: 0.07, cover: limb}
+  - {id: forearm_r, parent: upper_arm_r, origin: elbow_r, tip: wrist_r, joint: elbow_joint_r, expected: hinge, radius: 0.045, cover: limb}
+  - {id: metacarpus_r, parent: forearm_r, origin: wrist_r, tip: fore_paw_r, joint: wrist_joint_r, expected: hinge, radius: 0.035, cover: limb}
+  - {id: thigh_l, parent: trunk, origin: hip_l, tip: knee_l, joint: hip_joint_l, expected: universal, radius: 0.09, cover: limb}
+  - {id: shank_l, parent: thigh_l, origin: knee_l, tip: hock_l, joint: knee_joint_l, expected: hinge, radius: 0.05, cover: limb}
+  - {id: metatarsus_l, parent: shank_l, origin: hock_l, tip: hind_paw_l, joint: hock_joint_l, expected: hinge, radius: 0.035, cover: limb}
+  - {id: thigh_r, parent: trunk, origin: hip_r, tip: knee_r, joint: hip_joint_r, expected: universal, radius: 0.09, cover: limb}
+  - {id: shank_r, parent: thigh_r, origin: knee_r, tip: hock_r, joint: knee_joint_r, expected: hinge, radius: 0.05, cover: limb}
+  - {id: metatarsus_r, parent: shank_r, origin: hock_r, tip: hind_paw_r, joint: hock_joint_r, expected: hinge, radius: 0.035, cover: limb}
+symmetry:              # left and right keypoints that mirror each other
+  - [shoulder_l, shoulder_r]
+  - [hip_l, hip_r]
+  - [elbow_l, elbow_r]
+  - [wrist_l, wrist_r]
+  - [fore_paw_l, fore_paw_r]
+  - [knee_l, knee_r]
+  - [hock_l, hock_r]
+  - [hind_paw_l, hind_paw_r]
+end_effectors: [fore_paw_l, fore_paw_r, hind_paw_l, hind_paw_r]
+phase:
+  signals: [fore_paw_l, fore_paw_r, hind_paw_l, hind_paw_r]
+  zero: {event: touchdown, effector: fore_paw_l}
+named_joints:          # names used by the verification plan -> keypoints at the joint centre
+  shoulder: [shoulder_l, shoulder_r]
+  elbow: [elbow_l, elbow_r]
+  hip: [hip_l, hip_r]
+  knee: [knee_l, knee_r]
+gate_joints: [fore_paw_l, fore_paw_r, hind_paw_l, hind_paw_r, elbow_l, elbow_r, knee_l, knee_r, shoulder_l, shoulder_r, hip_l, hip_r]
+detectors:
+  # Detector keypoint -> canonical keypoint. Keypoints the detector does not give are marked
+  # absent and their links are merged with the next one down the limb.
+  superanimal_quadruped:
+    research_only: true
+    map:
+      nose: nose
+      neck_base: head_base
+      neck_end: neck_base
+      tail_base: tail_base
+      tail_end: tail_tip
+      front_left_thai: shoulder_l
+      front_left_knee: elbow_l
+      front_left_paw: fore_paw_l
+      front_right_thai: shoulder_r
+      front_right_knee: elbow_r
+      front_right_paw: fore_paw_r
+      back_left_thai: hip_l
+      back_left_knee: knee_l
+      back_left_paw: hind_paw_l
+      back_right_thai: hip_r
+      back_right_knee: knee_r
+      back_right_paw: hind_paw_r
+alternatives:
+  - {id: scapula_fixed, description: "Shoulder centre fixed on the trunk", prior: 0.7, selected: true}
+  - {id: scapula_sliding, description: "Shoulder centre slides on the rib cage (not fitted in v1)", prior: 0.3, selected: false}
+defaults: {}           # overrides of step parameters for this class
