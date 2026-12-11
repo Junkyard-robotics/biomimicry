@@ -43,7 +43,9 @@ def test_motion_arrays_are_complete(project_a):
     samples, joints = arrays["positions"].shape[:2]
     assert samples == 64 and np.isfinite(arrays["positions"]).all()
     assert arrays["confidence"].shape[-1] == joints
-    assert arrays["provenance"].shape[-2:] == (joints, 3), "one provenance per coordinate of every joint"
+    assert arrays["provenance"].shape[-2:] == (joints, 3), (
+        "one provenance per coordinate of every joint"
+    )
     # link rotations reproduce the positions they were built from
     assert (
         np.abs(arrays["fk_positions"] - arrays["positions"]).max() < 0.05 * TRUTH["body_length_m"]
