@@ -34,10 +34,14 @@ def run(ctx: Ctx) -> None:
 
     # -- period: the view that anchors timing ------------------------------------------------
     timing = []
+    pass_display = {}
     cam_by_view = {c.view: c for c in cameras.cameras}
     for cv in capture.views:
         c = project.load_arrays(f"cycles/{cv.view}.npz")
         timing.append((cv, float(c["period_s"]), c["phase"], float(c["fps"])))
+        if cv.passes:
+            pass_display[cv.view] = str(c["file"]), float(c["clip_period_s"]), len(c["stack"])
+
     anchor = max(timing, key=lambda t: (t[0].factor, cam_by_view[t[0].view].confidence))
     period = float(fused["period_s"]) if "period_s" in fused else anchor[1]
     periods = np.array([t[1] for t in timing])
@@ -117,8 +121,9 @@ def run(ctx: Ctx) -> None:
             ph, t = phase + shift, np.arange(len(phase)) / fps
         first = int(np.ceil(ph[0]))
         start = float(np.interp(first + (1 if ph[-1] - first > 2 else 0), ph, t))
-        view_timing.append(ViewTiming(view=cv.view, file=cv.file, fps=fps, cycle_start_s=start, period_s=per,
-                                      cycles=float(ph[-1] - ph[0]), phase_shift_cycle=shift, provenance=cv.provenance))  # fmt: skip
+        file, clip_period, cycles = pass_display.get(cv.view, (cv.file, per, float(ph[-1] - ph[0])))
+        view_timing.append(ViewTiming(view=cv.view, file=file, fps=fps, cycle_start_s=start, period_s=clip_period,
+                                      cycles=cycles, phase_shift_cycle=shift, provenance=cv.provenance))  # fmt: skip
     kin_prov = derived(data_prov)
     ctx.write_model("motion", MotionMeta(
         meta=project.meta("motion"), mode=mode, samples=K, joints=names, links=links,

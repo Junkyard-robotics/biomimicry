@@ -23,6 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 # Rendering synthetic examples, viewer checks and films drive a headless browser.
 browser = ["playwright>=1.45"]
+# COCO box detection for the optional local clip preparation command.
+clips = ["torchvision==0.24.1"]
 
 [project.scripts]
 jy-bio = "biomimicry.cli:app"

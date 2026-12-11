@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "MediaRights": {
+      "additionalProperties": false,
+      "properties": {
+        "licence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Licence"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner"
+        }
+      },
+      "title": "MediaRights",
+      "type": "object"
+    },
     "Provenance": {
       "enum": [
         "observed",
@@ -144,6 +175,9 @@
         }
       ],
       "default": null
+    },
+    "media_rights": {
+      "$ref": "#/$defs/MediaRights"
     },
     "motion_intent": {
       "anyOf": [

@@ -45,23 +45,35 @@ def videos(project: Project, out: Path, progress) -> list[dict[str, Any]]:
     if not project.path("motion.json").exists():
         return []
     motion = io.read_json(project.path("motion.json"))
+    from biomimicry.capture.detectors import showcase_video
+
+    sources = {s.file: s for s in project.active_sources()}
     tiles = []
     (out / "media").mkdir(parents=True, exist_ok=True)
     for v in motion["views"]:
-        src = project.media_dir / v["file"]
-        kp = project.load_arrays(f"keypoints/{v['view']}.npz")
+        src = showcase_video(project.media_dir, sources[v["file"]])
+        capture_cycle = (
+            project.load_arrays(f"cycles/{v['view']}.npz") if sources[v["file"]].sidecar else {}
+        )
+        kp = project.load_arrays(str(capture_cycle.get("keypoints", f"keypoints/{v['view']}.npz")))
         size = [int(x) for x in kp["image_size"]]
         entry = {"view": v["view"], "fps": v["fps"], "cycle_start_s": v["cycle_start_s"], "period_s": v["period_s"], "provenance": v["provenance"],
                  "size": size, "file": None, "source": v["file"],
                  "keypoints": np.round(np.nan_to_num(kp["xy"], nan=-1.0)).astype(int).tolist(),
                  "confidence": np.round(np.nan_to_num(kp["confidence"]) * 9).astype(int).tolist()}  # fmt: skip
-        if src.exists():
-            dest = out / "media" / f"{v['view']}.mp4"
-            if not dest.exists() or dest.stat().st_mtime < src.stat().st_mtime:
+        dest = out / "media" / f"{v['view']}.mp4"
+        if src is not None and src.exists():
+            if (
+                sources[v["file"]].sidecar
+                or not dest.exists()
+                or dest.stat().st_mtime < src.stat().st_mtime
+            ):
                 progress(f"downscaling {src.name}")
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", f"scale=-2:{VIDEO_HEIGHT}", "-an", "-c:v", "libx264",
                                 "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-g", "6", "-movflags", "+faststart", str(dest)], check=True)  # fmt: skip
             entry["file"] = f"media/{dest.name}"
+        else:
+            dest.unlink(missing_ok=True)
         tiles.append(entry)
     return tiles
 
@@ -151,5 +163,11 @@ def publish(view_dir: Path, site_dir: Path, name: str) -> Path:
     dest = site_dir / name
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(view_dir, dest, ignore=shutil.ignore_patterns("checks.json", "frames"))
+    shutil.copytree(
+        view_dir,
+        dest,
+        ignore=shutil.ignore_patterns(
+            "checks.json", "frames", "raw", "clips", ".clip-cache", ".clip-work-*"
+        ),
+    )
     return dest

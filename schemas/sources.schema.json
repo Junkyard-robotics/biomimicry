@@ -121,6 +121,23 @@
           "default": null,
           "title": "Prompt"
         },
+        "public_safe": {
+          "default": false,
+          "title": "Public Safe",
+          "type": "boolean"
+        },
+        "sidecar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sidecar"
+        },
         "t0_s": {
           "anyOf": [
             {

@@ -29,6 +29,7 @@ Code in this repository is Apache-2.0 (`LICENSE`). Data, examples and documentat
 
 | Tool | Use | Licence |
 |---|---|---|
+| [torchvision](https://github.com/pytorch/vision/blob/main/LICENSE) | optional SSDLite person and subject box detection with [COCO_V1 weights](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html) | BSD-3-Clause code. Weights are downloaded into the local model cache. |
 | ffmpeg | encoding rendered clips, downscaling videos for the showcase, films | LGPL/GPL depending on the build; called as a program |
 | Chromium (through Playwright) | headless rendering | BSD-style |
 
