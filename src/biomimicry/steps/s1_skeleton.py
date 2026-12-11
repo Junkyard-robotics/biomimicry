@@ -1,0 +1,270 @@
+"""Step 1: geometry and skeleton. Runs after the keypoints, which it is built from.
+
+The template skeleton of the subject class receives bone lengths from the fused 3D cycle, an
+absolute scale, and body segments (capsules) sized from silhouettes where the media allows.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from biomimicry.capture import silhouette
+from biomimicry.contracts import Provenance, derived, q, weakest
+from biomimicry.contracts.models import Skeleton, SkeletonJoint, SkeletonLink, TopologyAlternative
+from biomimicry.export import glb, mesh
+from biomimicry.fit import frames
+from biomimicry.fit import rotations as rot
+from biomimicry.project import Ctx, Project
+from biomimicry.subjects import Subject, load_subject
+
+
+def reads(project: Project) -> list[Path]:
+    base = project.media_dir
+    return [project.path("requirements.yaml")] + [base / s.file for s in project.active_sources()]
+
+
+def dimension(rest: dict[str, np.ndarray], spec: dict, effectors: tuple[str, ...]) -> float | None:
+    """A named dimension of the subject in the rest pose (same unit as ``rest``)."""
+    try:
+        if "between" in spec:
+            a, b = (np.mean([rest[k] for k in side], axis=0) for side in spec["between"])
+            return float(np.linalg.norm(a - b))
+        if "height_of" in spec:
+            ground = min(rest[e][2] for e in effectors)
+            return float(np.mean([rest[k][2] for k in spec["height_of"]]) - ground)
+    except KeyError:
+        return None
+    return None
+
+
+def rest_pose(
+    subject: Subject,
+    template: Subject,
+    root_shape: dict[str, np.ndarray],
+    lengths: dict[str, float],
+) -> dict[str, np.ndarray]:
+    """Standing pose: estimated trunk shape, template bone directions, estimated lengths."""
+    rest = dict(root_shape)
+    for link in subject.links:
+        if link.parent is None or not (link.origin and link.tip):
+            continue
+        direction = rot.unit(template.rest[link.tip] - template.rest[link.origin])
+        rest[link.tip] = rest[link.origin] + direction * lengths[link.id]
+    return rest
+
+
+def run(ctx: Ctx) -> None:
+    project, p = ctx.project, ctx.params["skeleton"]
+    capture = project.load("capture")
+    fused = project.load_arrays("fused.npz")
+    template = load_subject(project.file.subject_class)
+    names = [str(n) for n in fused["names"]]
+    X, conf = fused["positions"], fused["confidence"]
+    unit = str(fused["unit"])
+    present = {n for j, n in enumerate(names) if np.isfinite(X[:, j]).all()}
+    subject = template.reduced(present)
+    data_prov = Provenance(capture.provenance)
+    views = [v.view for v in capture.views]
+
+    # -- bone lengths ---------------------------------------------------------------------
+    lengths, spreads, confs = {}, {}, {}
+    for link, a, b in subject.bones():
+        seg = np.linalg.norm(X[:, names.index(b)] - X[:, names.index(a)], axis=-1)
+        lengths[link] = float(np.median(seg))
+        spreads[link] = float(1.4826 * np.median(np.abs(seg - lengths[link])))
+        confs[link] = float(
+            np.mean(np.minimum(conf[:, names.index(a)], conf[:, names.index(b)]))
+            / (1 + (spreads[link] / max(lengths[link], 1e-9) / 0.05) ** 2)
+        )
+    # -- trunk shape: mean of the root keypoints in the trunk's own frame -----------------------
+    root_pts = [k for k in subject.root.points]
+    tmpl_rest = {k: template.rest[k] for k in template.keypoints}
+    R_root, centre, rigid = frames.root_frames(X, subject, names, tmpl_rest)
+    shape = np.mean(
+        [np.einsum("kji,kj->ki", R_root, X[:, names.index(k)] - centre) for k in root_pts], axis=1
+    )
+    R0 = rot.mean_rotation(R_root)  # express the standing trunk level with the mean posture
+    del R0
+    root_shape = {k: shape[i] for i, k in enumerate(root_pts)}
+    rest_units = rest_pose(subject, template, root_shape, lengths)
+
+    # -- scale ----------------------------------------------------------------------------
+    req = project.requirements
+    known = {
+        k[:-2]: v
+        for k, v in req.known_dimensions.items()
+        if k.endswith("_m") and v.value is not None and k[:-2] in template.dimensions
+    }
+    wanted = p.get("scale_dimension")
+    order = (
+        ([wanted] if wanted else [])
+        + [k for k in known if known[k].provenance == "measured"]
+        + list(known)
+    )
+    chosen = next(
+        (
+            k
+            for k in order
+            if k in known and dimension(rest_units, template.dimensions[k], subject.end_effectors)
+        ),
+        None,
+    )
+    ratio_note = None
+    if unit == "m" and not (chosen and known[chosen].provenance == "measured"):
+        scale, scale_prov, scale_conf, source = 1.0, data_prov, 0.9, "camera calibration"
+        if chosen:
+            est = dimension(rest_units, template.dimensions[chosen], subject.end_effectors)
+            ratio_note = (chosen, est / float(known[chosen].value))
+    elif chosen:
+        est = dimension(rest_units, template.dimensions[chosen], subject.end_effectors)
+        scale = float(known[chosen].value) / est
+        kp = Provenance(known[chosen].provenance)
+        scale_prov = kp if kp == Provenance.measured else weakest(kp, derived(data_prov))
+        scale_conf, source = (
+            float(known[chosen].confidence or 0.5),
+            f"known dimension {chosen} ({known[chosen].provenance})",
+        )
+    else:
+        scale = template.default_scale_m / subject.reference_length(rest_units)
+        scale_prov, scale_conf, source = (
+            Provenance.synthetic,
+            0.2,
+            "template default size (no known dimension)",
+        )
+        ctx.notes.append(
+            "no known dimension: the absolute size is the template default and is tagged synthetic"
+        )
+    rest_m = {k: v * scale for k, v in rest_units.items()}
+    L_ref = subject.reference_length(rest_m)
+    len_prov = weakest(derived(data_prov) if unit != "m" else data_prov, scale_prov)
+
+    # -- body segments from silhouettes -------------------------------------------------------
+    ratios: dict[str, list[tuple[float, float, str]]] = {}
+    bones_idx = {
+        l: (np.array([names.index(a)]), np.array([names.index(b)])) for l, a, b in subject.bones()
+    }
+    bones_idx[subject.root.id] = (
+        np.array([names.index(k) for k in subject.reference[0]]),
+        np.array([names.index(k) for k in subject.reference[1]]),
+    )
+    for cv in capture.views:
+        video = project.media_dir / cv.file
+        if not video.exists():
+            continue
+        kp = project.load_arrays(f"keypoints/{cv.view}.npz")
+        for link, (ratio, spread, n) in silhouette.width_ratios(
+            video, kp["xy"], kp["confidence"], bones_idx, int(p["silhouette_frames"])
+        ).items():
+            ratios.setdefault(link, []).append((ratio, spread, cv.view))
+    radii = {}
+    for link in subject.links:
+        bone_len = lengths.get(link.id, subject.reference_length(rest_units)) * scale
+        fallback = link.radius * L_ref
+        seen = ratios.get(link.id, [])
+        if seen:
+            ratio, spread, view = min(
+                seen
+            )  # the narrowest view: overlaps only ever widen a silhouette
+            r = ratio * bone_len
+            if 0.3 * fallback <= r <= 2.5 * fallback:
+                radii[link.id] = q(r, "m", weakest(len_prov, derived(data_prov)), 1.0 / (1.0 + (spread / max(ratio, 1e-9) / 0.2) ** 2),
+                                   inputs=[view], spread=spread * bone_len)  # fmt: skip
+                continue
+        radii[link.id] = q(
+            fallback,
+            "m",
+            Provenance.synthetic,
+            0.2,
+            note="template proportion (no usable silhouette)",
+        )
+    # a side the cameras did not show cleanly takes the width estimated on the opposite side
+    for link in subject.links:
+        other = subject.mirror_link(link.id)
+        if other and radii[link.id].note and not radii[other].note:
+            radii[link.id] = q(radii[other].value, "m", weakest(Provenance.inferred, radii[other].provenance), 0.8 * float(radii[other].confidence or 0.0),
+                               inputs=list(radii[other].inputs or []), note=f"mirrored from {other}")  # fmt: skip
+    from_template = [
+        l
+        for l, r in radii.items()
+        if r.provenance == "synthetic" and r.note and "template" in r.note
+    ]
+    if from_template:
+        ctx.notes.append("segment radius from the template for: " + ", ".join(from_template))
+
+    # -- files ----------------------------------------------------------------------------
+    joints = []
+    for k in template.keypoints:
+        if k in rest_m:
+            j = names.index(k)
+            joints.append(SkeletonJoint(id=k, link=subject.link_of(k).id if k not in subject.root.points else subject.root.id, present=True,
+                                        rest_position_m=q(rest_m[k], "m", len_prov, float(np.mean(conf[:, j])), inputs=views)))  # fmt: skip
+        else:
+            joints.append(SkeletonJoint(id=k, link=template.link_of(k).id if k not in template.root.points else template.root.id, present=False,
+                                        rest_position_m=q(None, "m", Provenance.inferred, None, note="no view provides this keypoint")))  # fmt: skip
+    links = []
+    for link in subject.links:
+        has_len = link.id in lengths
+        links.append(SkeletonLink(
+            id=link.id, parent=link.parent, origin=link.origin, tip=link.tip, points=list(link.points), joint=link.joint,
+            expected_type=link.expected, merged_from=list(link.merged_from),
+            length_m=q(lengths[link.id] * scale, "m", len_prov, confs[link.id], inputs=views, spread=spreads[link.id] * scale) if has_len else None,
+            radius_m=radii[link.id],
+        ))  # fmt: skip
+    symmetry, worst = [], 0.0
+    for a, b in subject.symmetry:
+        la, lb = subject.link_of(a), subject.link_of(b)
+        if la.id in lengths and lb.id in lengths and la.tip == a and lb.tip == b:
+            diff = abs(lengths[la.id] - lengths[lb.id]) / (0.5 * (lengths[la.id] + lengths[lb.id]))
+            symmetry.append({"left": la.id, "right": lb.id, "difference": round(diff, 4)})
+            worst = max(worst, diff)
+    sk = Skeleton(
+        meta=project.meta("skeleton"), subject_class=template.id, template_id=template.template_id,
+        scale=q(scale, "m per unit" if unit != "m" else "ratio", scale_prov, scale_conf), scale_source=source,
+        reference_length_m=q(L_ref, "m", len_prov, float(np.mean([confs[l] for l in confs])) if confs else 0.0, inputs=views),
+        joints=joints, links=links, absent=list(subject.absent), symmetry=symmetry,
+        alternatives=[TopologyAlternative(**a) for a in template.alternatives],
+    )  # fmt: skip
+    ctx.write_model("skeleton", sk)
+
+    nodes = []
+    c_rest = np.mean([rest_m[k] for k in subject.root.points], axis=0)
+    for link in subject.links:
+        r = float(radii[link.id].value)
+        if link.parent is None:
+            a = np.mean([rest_m[k] for k in subject.reference[0]], axis=0) - c_rest
+            b = np.mean([rest_m[k] for k in subject.reference[1]], axis=0) - c_rest
+        else:
+            a, b = np.zeros(3), rest_m[link.tip] - rest_m[link.origin]
+        nodes.append({"name": link.id, "mesh": mesh.capsule(a, b, r), "color": (0.72, 0.74, 0.78),
+                      "extras": {"link": link.id, "kind": "body_segment", "radius_m": r, "provenance": radii[link.id].provenance}})  # fmt: skip
+    ctx.write_bytes("body.glb", glb.write(nodes, project.meta("body").model_dump(mode="json")))
+
+    # -- gates ----------------------------------------------------------------------------
+    unaccounted = [k for k in template.keypoints if k not in rest_m and k not in subject.absent]
+    ctx.gate("joints_accounted", "All template joints present or explicitly marked absent", not unaccounted, blocking=True,
+             value=len(rest_m), detail=(f"absent: {list(subject.absent)}" if subject.absent else None))  # fmt: skip
+    tol = float(p["symmetry_tolerance"])
+    ctx.gate(
+        "bone_symmetry",
+        "Left/right bone-length symmetry",
+        worst <= tol,
+        value=worst,
+        threshold=f"<= {tol}",
+    )
+    ctx.gate(
+        "scale_source",
+        "Scale source recorded",
+        True,
+        blocking=True,
+        value=source,
+        detail=f"provenance: {scale_prov.value}",
+    )
+    if ratio_note:
+        ctx.numbers["scale_check"] = {
+            "dimension": ratio_note[0],
+            "estimated_over_known": round(ratio_note[1], 4),
+        }
+    ctx.numbers.update({"scale": round(scale, 6), "reference_length_m": round(L_ref, 5), "trunk_rigidity_m": round(float(np.mean(rigid)) * scale, 5),
+                        "bone_lengths_m": {l: round(v * scale, 5) for l, v in lengths.items()}})  # fmt: skip
