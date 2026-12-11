@@ -20,7 +20,8 @@ versions of the tools that wrote it. JSON Schemas for every file are in `schemas
 | `skeleton.json`, `body.glb` | step 1 | joint graph, bone lengths, rest pose, segment geometry bound to link ids |
 | `motion.npz`, `motion.json`, `gait.json` | step 2d | positions and link rotations over the cycle, velocities, per-value confidence and provenance; period, duty factors, contacts |
 | `kinematic_graph.json`, `kinematics.npz` | step 3 | links, joints (type, axes, observed range, confidence), candidates with residuals, ambiguities |
-| `robot.mjcf`, `robot.urdf`, `loops.json`, `export/motion.bvh` | step 3 | simulation models and the motion of the fitted graph |
+| `robot.mjcf`, `robot.urdf`, `loops.json`, `export/motion.bvh`, `export/motion.glb`, `export/joint_angles.csv` | step 3 | simulation models and the motion of the fitted graph (the glTF plays one looped cycle with the root in place) |
+| `export/body.obj` | step 1 | the body segments in the rest pose, one group per link |
 | `signatures.json` | step 3 | foot paths and joint profiles in the library's signature format |
 | `shell.json`, `shell.glb` | shell | concept covers bound to link ids, explode vectors (view only) |
 | `report.md`, `report.json`, `reports/` | every step | gates, residuals, thresholds, research-only components used |
@@ -162,14 +163,14 @@ concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it ke
 
 ```text
 jy-bio init <project> --media <folder> [--set <id>] [--subject quadruped]
-jy-bio run <project> [--until s3]         only stale steps run
+jy-bio run <project> [--until s3] [--past-gates]         only stale steps run
 jy-bio status <project>
 jy-bio query <project> joints | joint <id> | trajectory <id> | gait | ambiguities | signatures
 jy-bio set <project> <path> <value>       dependants go stale
 jy-bio fk <project> [--phase p] [--angles id=deg ...]
 jy-bio ik <project> --foot <id> --target x y z [--phase p]
 jy-bio compare <project> --alt <joint>=<model>
-jy-bio export <project> mjcf | urdf | bvh | glb | signatures
+jy-bio export <project> mjcf | urdf | bvh | glb | obj | csv | signatures
 jy-bio view <project> [--check] [--film]
 jy-bio verify <project>
 jy-bio synth <example folder>

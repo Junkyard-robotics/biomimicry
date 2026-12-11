@@ -93,3 +93,47 @@ def test_simulation_files_load_and_replay(project_c):
     assert gates["mjcf_replay"]["value"] < 0.001
     code, out = call("export", str(project_c), "mjcf")
     assert code == 0 and out["artefacts"][0].endswith("robot.mjcf")
+
+
+def test_animated_glb_plays_the_fitted_cycle(project_a):
+    """export/motion.glb: every body segment under one root, moved by one looped animation."""
+    import json
+    import struct
+
+    import numpy as np
+
+    data = (project_a / "export" / "motion.glb").read_bytes()
+    magic, version, total = struct.unpack_from("<4sII", data, 0)
+    assert magic == b"glTF" and version == 2 and total == len(data)
+    jlen, _ = struct.unpack_from("<I4s", data, 12)
+    doc = json.loads(data[20 : 20 + jlen])
+    blob = data[28 + jlen :]
+    (anim,) = doc["animations"]
+    links = [n for n in doc["nodes"] if "mesh" in n]
+    (root,) = [n for n in doc["nodes"] if "children" in n]
+    assert sorted(root["children"]) == list(range(len(links))) and doc["scenes"][0]["nodes"] == [
+        len(links)
+    ]
+    assert len(anim["channels"]) == 2 * len(links)  # a translation and a rotation per segment
+
+    def read(i):
+        acc = doc["accessors"][i]
+        view = doc["bufferViews"][acc["bufferView"]]
+        width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[acc["type"]]
+        return np.frombuffer(blob, np.float32, acc["count"] * width, view["byteOffset"]).reshape(
+            acc["count"], width
+        )
+
+    times = read(anim["samplers"][0]["input"])[:, 0]
+    gait = json.loads((project_a / "gait.json").read_text())
+    assert np.all(np.diff(times) > 0) and abs(times[-1] - gait["period_s"]["value"]) < 1e-4
+    for ch in anim["channels"]:
+        values = read(anim["samplers"][ch["sampler"]]["output"])
+        assert len(values) == len(times) and np.allclose(
+            values[0], values[-1], atol=1e-5
+        )  # the loop closes
+        if ch["target"]["path"] == "rotation":
+            assert np.allclose(np.linalg.norm(values, axis=1), 1.0, atol=1e-4)
+            assert np.all(
+                np.sum(values[1:] * values[:-1], axis=1) > 0
+            )  # no sign jump between samples

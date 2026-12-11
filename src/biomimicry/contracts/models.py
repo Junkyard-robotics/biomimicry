@@ -44,6 +44,18 @@ class Requirements(Model):
         default_factory=dict, description="Dimensions of the subject, by hand or declared"
     )
     mass_kg: Q | None = None
+    # Design targets recorded before step 1. Steps 1 to 3 do not use them; they are kept for the
+    # later steps of the pipeline. Unknown stays null, never zero.
+    payload_kg: Q | None = None
+    desired_speed_m_s: Q | None = None
+    environment: str | None = Field(default=None, description="Where the robot is meant to work")
+    permitted_dof: int | None = Field(
+        default=None, description="Most actuated degrees of freedom allowed"
+    )
+    manufacturing_method: str | None = None
+    cost_budget: str | None = Field(default=None, description="Amount and currency")
+    available_hardware: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[str] = Field(default_factory=list)
     media_rights: MediaRights = Field(default_factory=MediaRights)
     assumptions: list[str] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)

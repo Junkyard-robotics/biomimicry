@@ -47,4 +47,9 @@ dialog::backdrop{background:#000a}.dlg-head{display:flex;justify-content:space-b
 .dlg-head h2{margin:0;font-size:15px}#report-body{padding:6px 18px 18px;overflow:auto}
 table{border-collapse:collapse;width:100%;margin:6px 0 14px;font-size:12px}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
 .pass{color:var(--observed)}.miss{color:#ff6b6b;font-weight:600}
+#tour-chip{position:absolute;right:14px;top:14px;display:none;border-radius:999px;background:#000a;border-color:var(--accent);color:var(--accent);font-size:11px;padding:4px 12px}#tour-chip.show{display:block}
+#keys{position:absolute;right:14px;bottom:12px;color:var(--mute);font-size:11px;pointer-events:none;white-space:nowrap}
+#pick{width:100%;margin-bottom:8px}.row .grow{flex:1;display:flex;align-items:center;gap:8px}.lock{display:flex;align-items:center;gap:4px;white-space:nowrap}.lock.on{color:#ff4d8d}
+.tag.locked{background:#3a1626;color:#ff4d8d}.lockbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid #ff4d8d55;border-radius:6px;font-size:12px}
+@media (max-width:1300px){#keys{display:none}}
 @media (max-width:1100px){#app{grid-template-columns:210px 1fr 270px}}

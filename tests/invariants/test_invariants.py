@@ -208,7 +208,10 @@ def _same_up_to_last_digit(name: str, one: bytes, two: bytes) -> str | None:
     if NUMBER.sub("#", x) != NUMBER.sub("#", y):
         return "text differs outside the numbers"
     for u, v in zip(NUMBER.findall(x), NUMBER.findall(y), strict=True):
-        if u != v and abs(float(u) - float(v)) > 2e-5 * max(1.0, abs(float(u))):
+        # one unit of the last printed digit, or 2e-5 relative, whichever is larger
+        digits = len(u.split(".")[1]) if "." in u and "e" not in u.lower() else 0
+        unit = 10.0**-digits if digits else 0.0
+        if u != v and abs(float(u) - float(v)) > max(1.01 * unit, 2e-5 * max(1.0, abs(float(u)))):
             return f"{u} against {v}"
     return None
 

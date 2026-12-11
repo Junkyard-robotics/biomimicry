@@ -138,12 +138,63 @@
   "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/requirements.schema.json",
   "additionalProperties": false,
   "properties": {
+    "acceptance_criteria": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Acceptance Criteria",
+      "type": "array"
+    },
     "assumptions": {
       "items": {
         "type": "string"
       },
       "title": "Assumptions",
       "type": "array"
+    },
+    "available_hardware": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Available Hardware",
+      "type": "array"
+    },
+    "cost_budget": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Amount and currency",
+      "title": "Cost Budget"
+    },
+    "desired_speed_m_s": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Q"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "environment": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where the robot is meant to work",
+      "title": "Environment"
     },
     "intended_function": {
       "anyOf": [
@@ -164,6 +215,18 @@
       "description": "Dimensions of the subject, by hand or declared",
       "title": "Known Dimensions",
       "type": "object"
+    },
+    "manufacturing_method": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manufacturing Method"
     },
     "mass_kg": {
       "anyOf": [
@@ -190,6 +253,30 @@
       ],
       "default": null,
       "title": "Motion Intent"
+    },
+    "payload_kg": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Q"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "permitted_dof": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Most actuated degrees of freedom allowed",
+      "title": "Permitted Dof"
     },
     "schema_version": {
       "title": "Schema Version",

@@ -18,7 +18,7 @@ Every command takes `--json` and returns `status`, `artefacts`, numbers and `war
    from file names and warns: fill `owner`, `licence` and `origin` (`filmed`, `ai_generated`, `rendered`)
    before running. Never guess an origin: AI-generated clips must be marked, because everything derived
    from them is tagged `synthetic`.
-3. **Run.** `jy-bio run <project>`. Only stale steps run. Stop early with `--until s2d`.
+3. **Run.** `jy-bio run <project>`. Only stale steps run. Stop early with `--until s2d`. On filmed footage with no known answer, `--past-gates` goes on after a missed blocking gate; the miss stays in every report and the status stays `failed_validation`.
 4. **Read the report.** `jy-bio status <project>`, then `report.md`. Look at blocking gates first, then at
    the gates marked MISSED.
 5. **Read the ambiguities.** `jy-bio query <project> ambiguities`. Each entry names a joint, a parameter and
@@ -41,7 +41,7 @@ jy-bio query <project> gait                  # period, stride, speed, duty facto
 jy-bio query <project> signatures            # foot paths and joint profiles in the library's format
 jy-bio fk <project> --phase 0.25 --angles knee_joint_l:0=35
 jy-bio ik <project> --foot <end effector> --target x y z
-jy-bio export <project> mjcf|urdf|bvh|glb|signatures
+jy-bio export <project> mjcf|urdf|bvh|glb|obj|csv|signatures
 ```
 
 ## When to stop and report
