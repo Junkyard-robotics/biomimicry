@@ -1,0 +1,24 @@
+schema_version: '1.0'
+name: synth_longleg
+title: Synthetic quadruped, long legs and a trot
+description: 'The same template with a shorter trunk, longer legs and a trotting gait (diagonal pairs).
+  It runs through the same code and thresholds as the first example.
+
+  '
+subject_class: quadruped
+detector: truth_projection
+primary: c
+capture_sets:
+- id: a
+  mode: A
+  calibration: null
+  title: Single side view
+- id: b
+  mode: B
+  calibration: calibration/b.json
+  title: Four synchronised, calibrated views
+- id: c
+  mode: C
+  calibration: null
+  title: Four separate views, unsynchronised (imitating AI-generated clips)
+status: ready

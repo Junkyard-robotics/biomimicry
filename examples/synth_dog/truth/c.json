@@ -1,0 +1,77 @@
+{
+ "schema_version": "1.0",
+ "mode": "C",
+ "fps": 30.0,
+ "frames": 180,
+ "image_size": [960,540],
+ "views": {
+  "side_left": {
+   "azimuth_deg": 95.0,
+   "elevation_deg": 3.0,
+   "focal_px": 4566.894938,
+   "principal_px": [480.0,270.0],
+   "rotation": [
+    [-0.996195,-0.087156,0.0],
+    [-0.004561,0.052137,-0.99863],
+    [0.087036,-0.994829,-0.052336]
+   ],
+   "tracking": true,
+   "speed": 1.0,
+   "start_phase": 0.13,
+   "size": 1.0,
+   "period_s": 0.9,
+   "translation_m": [0.050477,0.316037,7.291799]
+  },
+  "front": {
+   "azimuth_deg": 6.0,
+   "elevation_deg": 5.0,
+   "focal_px": 3937.638932,
+   "principal_px": [480.0,270.0],
+   "rotation": [
+    [-0.104528,0.994522,0.0],
+    [0.086678,0.00911,-0.996195],
+    [-0.990737,-0.104131,-0.087156]
+   ],
+   "tracking": true,
+   "speed": 0.92,
+   "start_phase": 0.58,
+   "size": 1.08,
+   "period_s": 0.978261,
+   "translation_m": [0.023969,0.292472,7.531374]
+  },
+  "front_quarter_left": {
+   "azimuth_deg": 38.0,
+   "elevation_deg": 8.0,
+   "focal_px": 4247.212292,
+   "principal_px": [480.0,270.0],
+   "rotation": [
+    [-0.615661,0.788011,0.0],
+    [0.10967,0.085684,-0.990268],
+    [-0.780342,-0.60967,-0.139173]
+   ],
+   "tracking": true,
+   "speed": 1.09,
+   "start_phase": 0.31,
+   "size": 0.93,
+   "period_s": 0.825688,
+   "translation_m": [0.074596,0.298648,7.418051]
+  },
+  "rear": {
+   "azimuth_deg": 174.0,
+   "elevation_deg": 6.0,
+   "focal_px": 3828.260073,
+   "principal_px": [480.0,270.0],
+   "rotation": [
+    [-0.104528,-0.994522,0.0],
+    [-0.103956,0.010926,-0.994522],
+    [0.989074,-0.103956,-0.104528]
+   ],
+   "tracking": true,
+   "speed": 0.96,
+   "start_phase": 0.82,
+   "size": 1.05,
+   "period_s": 0.9375,
+   "translation_m": [0.034011,0.343269,6.996341]
+  }
+ }
+}

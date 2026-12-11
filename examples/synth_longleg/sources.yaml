@@ -1,0 +1,128 @@
+schema_version: '1.0'
+sources:
+- file: media/a_side_right.mp4
+  view: side_right
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: a
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: null
+  notes: Computer-rendered ground truth; stands in for a filmed view.
+- file: media/b_side_left.mp4
+  view: side_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: b
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: 0.0
+  notes: Computer-rendered ground truth; stands in for a filmed view.
+- file: media/b_side_right.mp4
+  view: side_right
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: b
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: 0.0
+  notes: Computer-rendered ground truth; stands in for a filmed view.
+- file: media/b_front_quarter_right.mp4
+  view: front_quarter_right
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: b
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: 0.0
+  notes: Computer-rendered ground truth; stands in for a filmed view.
+- file: media/b_rear_quarter_left.mp4
+  view: rear_quarter_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: b
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: 0.0
+  notes: Computer-rendered ground truth; stands in for a filmed view.
+- file: media/c_side_right.mp4
+  view: side_right
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: c
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: null
+  notes: Computer-rendered ground truth; stands in for an AI-generated view.
+- file: media/c_front.mp4
+  view: front
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: c
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: null
+  notes: Computer-rendered ground truth; stands in for an AI-generated view.
+- file: media/c_front_quarter_left.mp4
+  view: front_quarter_left
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: c
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: null
+  notes: Computer-rendered ground truth; stands in for an AI-generated view.
+- file: media/c_top.mp4
+  view: top
+  azimuth_deg: null
+  elevation_deg: null
+  owner: Junkyard contributors
+  licence: CC-BY-4.0
+  origin: rendered
+  capture_set: c
+  tool: jy-bio synth (three.js)
+  tool_terms: null
+  prompt: null
+  fps: 30.0
+  t0_s: null
+  notes: Computer-rendered ground truth; stands in for an AI-generated view.
