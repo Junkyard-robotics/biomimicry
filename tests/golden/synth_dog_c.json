@@ -1,0 +1,40 @@
+{
+ "note": "Reference run of examples/synth_dog, capture set c. Rewrite from build/e2e/synth_dog-c after make e2e, only when a change is meant to move these numbers.",
+ "dof": 18,
+ "joint_types": {
+  "neck_joint": "hinge",
+  "head_joint": "fixed",
+  "tail_joint": "hinge",
+  "shoulder_joint_l": "universal",
+  "elbow_joint_l": "hinge",
+  "wrist_joint_l": "hinge",
+  "shoulder_joint_r": "universal",
+  "elbow_joint_r": "hinge",
+  "wrist_joint_r": "hinge",
+  "hip_joint_l": "universal",
+  "knee_joint_l": "hinge",
+  "hock_joint_l": "hinge",
+  "hip_joint_r": "universal",
+  "knee_joint_r": "hinge",
+  "hock_joint_r": "hinge"
+ },
+ "period_s": 0.978879,
+ "stride_length_m": 0.389755,
+ "bone_lengths_m": {
+  "neck": 0.212992,
+  "head": 0.164921,
+  "tail": 0.219099,
+  "upper_arm_l": 0.160863,
+  "forearm_l": 0.180773,
+  "metacarpus_l": 0.084844,
+  "upper_arm_r": 0.160516,
+  "forearm_r": 0.180716,
+  "metacarpus_r": 0.085608,
+  "thigh_l": 0.170825,
+  "shank_l": 0.188439,
+  "metatarsus_l": 0.12944,
+  "thigh_r": 0.17052,
+  "shank_r": 0.188427,
+  "metatarsus_r": 0.13024
+ }
+}

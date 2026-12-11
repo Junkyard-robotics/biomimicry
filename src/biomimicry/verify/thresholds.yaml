@@ -1,0 +1,15 @@
+# Verification thresholds. Provisional: a missed threshold is reported, never hidden.
+# A value per capture mode, or one value for all. `blocking` may also be given per mode.
+bone_length:        {value: {A: 0.10, B: 0.05, C: 0.08}, blocking: true}      # share of the true length
+position_error:     {value: {B: 0.03, C: 0.06}, blocking: {A: false, B: true, C: false}}  # median, share of body length
+sagittal_angle:     {value: 10.0, blocking: true}                             # degrees RMS
+abduction_angle:    {value: {B: 8.0, C: 15.0}, blocking: false}               # degrees RMS
+phase_alignment:    {value: {C: 0.03}, blocking: true}                        # share of the cycle
+camera_azimuth:     {value: {C: 10.0}, blocking: false}                       # degrees
+gait_period:        {value: 0.05, blocking: true}                             # relative
+contact_timing:     {value: 0.03, blocking: true}                             # share of the cycle
+joint_type:         {value: 0.90, blocking: true}                             # share of leg joints
+joint_axis:         {value: {B: 10.0, C: 15.0}, blocking: false}              # degrees
+bone_stability:     {value: 0.05, blocking: false}                            # variation over the cycle
+reprojection:       {value: 0.03, blocking: false}                            # median, share of body length
+scale_check:        {value: 0.05, blocking: false}                            # relative

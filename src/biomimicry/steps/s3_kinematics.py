@@ -1,0 +1,594 @@
+"""Step 3: kinematic identification and checks."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from biomimicry.contracts import Provenance, derived
+from biomimicry.contracts.models import (
+    Ambiguity,
+    Candidate,
+    Coordinate,
+    GraphJoint,
+    GraphLink,
+    KinematicGraph,
+    Loops,
+    PathSignature,
+    ProfileSignature,
+    Signatures,
+)
+from biomimicry.export import bvh, mjcf, signatures, urdf
+from biomimicry.fit import frames, joints
+from biomimicry.fit import rotations as rot
+from biomimicry.fit.model import KinematicModel, MJoint
+from biomimicry.project import Ctx
+from biomimicry.project.io import clean
+from biomimicry.steps.common import skeleton_subject
+from biomimicry.steps.s1_skeleton import dimension
+from biomimicry.subjects import load_subject
+
+OBSERVED = {"observed", "measured"}
+
+
+def build_model(
+    subject, rest: dict[str, np.ndarray], fits: dict[str, joints.JointFit]
+) -> KinematicModel:
+    root = subject.root
+    c_rest = np.mean([rest[k] for k in root.points], axis=0)
+    frame_origin = {root.id: c_rest}
+    points = {k: (root.id, rest[k] - c_rest) for k in root.points}
+    mj = []
+    for link in subject.links:
+        if link.parent is None:
+            continue
+        frame_origin[link.id] = rest[link.origin]
+        f = fits[link.id]
+        mj.append(
+            MJoint(
+                link.joint,
+                link.parent,
+                link.id,
+                f.model,
+                rest[link.origin] - frame_origin[link.parent],
+                f.home,
+                f.axes,
+            )
+        )
+        for k in link.keypoints:
+            points[k] = (link.id, rest[k] - rest[link.origin])
+    return KinematicModel(root.id, mj, points)
+
+
+def segments_of(subject, rest: dict[str, np.ndarray]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Capsule end points of every link in its own frame."""
+    root = subject.root
+    c_rest = np.mean([rest[k] for k in root.points], axis=0)
+    out = {root.id: (np.mean([rest[k] for k in subject.reference[0]], axis=0) - c_rest,
+                     np.mean([rest[k] for k in subject.reference[1]], axis=0) - c_rest)}  # fmt: skip
+    for link in subject.links:
+        if link.parent is not None:
+            out[link.id] = (np.zeros(3), rest[link.tip] - rest[link.origin])
+    return out
+
+
+def load_model(project) -> tuple[KinematicModel, dict]:
+    """The fitted model of a project and its cycle (root pose and coordinates), from the files."""
+    graph = project.load("kinematic_graph")
+    mj = [MJoint(j.id, j.parent, j.child, j.type, np.array(j.origin_m), rot.exp(np.array(j.home)),
+                 np.array([c.axis_child for c in j.coordinates]).reshape(-1, 3)) for j in graph.joints]  # fmt: skip
+    points = {k: (l.id, np.array(v)) for l in graph.links for k, v in l.points_m.items()}
+    model = KinematicModel(graph.root, mj, points)
+    q = np.radians(
+        np.array([c.trajectory_deg for j in graph.joints for c in j.coordinates]).T.reshape(
+            -1, model.ndof
+        )
+    )
+    cycle = {"root_position": np.array(graph.root_trajectory["position_m"]), "root_rotation": np.array(graph.root_trajectory["rotation"]),
+             "q": q, "stride": np.array(graph.stride_m)}  # fmt: skip
+    return model, cycle
+
+
+def bootstrap_positions(
+    fused: dict, cameras, sel: list[int], scale: float, n: int, rng: np.random.Generator
+) -> list[np.ndarray]:
+    """Replicates of the 3D cycle from resampled cycles, cameras held fixed (changes in metres).
+
+    A replicate moves every view's mean cycle to the mean of a resample of its cycles; the
+    change is carried to 3D through the cameras' linear rows. What a camera does not see does
+    not move, so template-held directions show no spread: they are reported as unobserved,
+    not as certain.
+    """
+    out = []
+    if "boot3d" in fused:
+        stack, w = (
+            fused["boot3d"][:, :, sel].astype(float),
+            fused["boot3d_weight"][:, :, sel].astype(float),
+        )
+        base = (stack * w[..., None]).sum(0) / np.maximum(w.sum(0), 1e-9)[..., None]
+        for _ in range(n):
+            pick = rng.integers(0, len(stack), len(stack))
+            rep = (stack[pick] * w[pick][..., None]).sum(0) / np.maximum(w[pick].sum(0), 1e-9)[
+                ..., None
+            ]
+            out.append((rep - base) * scale)
+        return out
+    views = [str(v) for v in fused["views"]]
+    cams = {c.view: c for c in cameras.cameras}
+    stacks = {
+        v: (
+            fused[f"boot__{v}"][:, :, sel].astype(float),
+            fused[f"bootw__{v}"][:, :, sel].astype(float),
+        )
+        for v in views
+    }
+    rows = {v: np.array(cams[v].rotation)[:2] * float(cams[v].scale) for v in views}
+    for _ in range(n):
+        A = np.zeros((*next(iter(stacks.values()))[0].shape[1:3], 3, 3))
+        b = np.zeros(A.shape[:-1])
+        for v in views:
+            stack, w = stacks[v]
+            base = (stack * w[..., None]).sum(0) / np.maximum(w.sum(0), 1e-9)[..., None]
+            pick = rng.integers(0, len(stack), len(stack))
+            rep = (stack[pick] * w[pick][..., None]).sum(0) / np.maximum(w[pick].sum(0), 1e-9)[
+                ..., None
+            ]
+            wv = float(cams[v].weight) * (w.sum(0) > 0)
+            A += wv[..., None, None] * (rows[v].T @ rows[v])
+            b += wv[..., None] * ((rep - base) @ rows[v])
+        out.append(
+            np.einsum("kjab,kjb->kja", np.linalg.pinv(A, rcond=1e-6, hermitian=True), b) * scale
+        )
+    return out
+
+
+def run(ctx: Ctx) -> None:
+    project, p = ctx.project, ctx.params["kinematics"]
+    capture = project.load("capture")
+    cameras = project.load("cameras")
+    sk = project.load("skeleton")
+    gait = project.load("gait")
+    motion = project.load_arrays("motion.npz")
+    fused = project.load_arrays("fused.npz")
+    subject, rest, names = skeleton_subject(sk)
+    template = load_subject(sk.subject_class)
+    K = len(motion["positions"])
+    period = float(gait.period_s.value)
+    stride = motion["stride"]
+    stride_len = float(np.linalg.norm(stride))
+    data_prov = Provenance(capture.provenance)
+    kin_prov = derived(data_prov)
+    mode = capture.mode
+    links = [l.id for l in subject.links]
+    R = {l: rot.exp(motion["link_rotation"][:, i]) for i, l in enumerate(links)}
+    s_dir = {l: motion["sigma_direction"][:, i] for i, l in enumerate(links)}
+    s_roll = {l: motion["sigma_roll"][:, i] for i, l in enumerate(links)}
+    positions = motion["positions"]
+    conf_kp = {n: float(np.mean(motion["confidence"][:, j])) for j, n in enumerate(names)}
+    forced = dict(p.get("alternatives") or {})
+    rng = np.random.default_rng(ctx.seed)
+
+    # -- 1, 2: axis fitting and model selection -------------------------------------------------
+    ranked: dict[str, list[joints.JointFit]] = {}
+    bones = {}
+    for link in subject.links:
+        if link.parent is None:
+            continue
+        Q = np.einsum("kji,kjl->kil", R[link.parent], R[link.id])
+        bones[link.id] = rot.unit(rest[link.tip] - rest[link.origin])
+        ranked[link.id] = joints.select(Q, bones[link.id], np.hypot(s_dir[link.id], s_dir[link.parent]),
+                                        np.hypot(s_roll[link.id], s_roll[link.parent]), link.expected, p, forced.get(link.joint))  # fmt: skip
+    fits = {l: r[0] for l, r in ranked.items()}
+
+    # -- 3: bootstrap over cycles ---------------------------------------------------------------
+    all_names = [str(n) for n in fused["names"]]
+    sel = [all_names.index(n) for n in names]
+    scale = float(sk.scale.value)
+    n_boot = int(p["bootstrap"])
+    spread: dict[str, list[float]] = {l: [] for l in fits}
+    cycles_used = min(
+        [len(fused[k]) for k in fused if k.startswith("boot__")] or [len(fused.get("boot3d", []))]
+    )
+    if n_boot and cycles_used >= 3:
+        floor = np.radians(float(p["noise_floor_deg"]))
+        axes_seen: dict[str, list[np.ndarray]] = {l: [] for l in fits}
+        base_rel = positions - motion["root_position"][:, None]
+        for delta in bootstrap_positions(fused, cameras, sel, scale, n_boot, rng):
+            Xb = base_rel + rot.periodic_smooth(
+                delta, float(ctx.params["fusion"]["smooth_cutoff_harmonic"])
+            )
+            Rb, sdb, srb, _ = frames.link_frames(Xb, subject, names, rest, motion["spread"])
+            for link in subject.links:
+                f = fits.get(link.id)
+                if f is None or not f.dof:
+                    continue
+                Q = np.einsum("kji,kjl->kil", Rb[link.parent], Rb[link.id])
+                sb = np.sqrt(np.hypot(sdb[link.id], sdb[link.parent]) ** 2 + floor**2)
+                sr = np.sqrt(np.hypot(srb[link.id], srb[link.parent]) ** 2 + floor**2)
+                fb = (
+                    joints.fit_model(f.model, Q, bones[link.id], sb, sr, start=(f.A, f.B))
+                    if f.model != "ball"
+                    else joints.fit_model("ball", Q, bones[link.id], sb, sr)
+                )
+                axes_seen[link.id].append(fb.axes_parent())
+        for l, seen in axes_seen.items():
+            f = fits[l]
+            if seen and f.dof:
+                ref = f.axes_parent()
+                spread[l] = [
+                    float(
+                        np.degrees(
+                            np.sqrt(
+                                np.mean(
+                                    [rot.angle_between(s[i], ref[i], axial=True) ** 2 for s in seen]
+                                )
+                            )
+                        )
+                    )
+                    for i in range(f.dof)
+                ]
+    else:
+        ctx.notes.append(f"bootstrap skipped: {cycles_used} cycles available, 3 needed")
+
+    # -- 5: inverse kinematics of the fitted graph against the Step 2 cycle ------------------------
+    model = build_model(subject, rest, fits)
+    root_idx = [names.index(k) for k in subject.root.points]
+    root_pos = positions[:, root_idx].mean(1)
+    root_rot = motion["root_rotation"].copy()
+    q = (
+        np.concatenate([fits[j.child].angles for j in model.joints], axis=1)
+        if model.ndof
+        else np.zeros((K, 0))
+    )
+    direct = np.linalg.norm(model.keypoints(root_pos, root_rot, q, names) - positions, axis=-1)
+    weights = np.array([max(conf_kp[n], 0.05) for n in names])
+    for k in range(K):
+        root_pos[k], root_rot[k], q[k] = model.ik(
+            positions[k], names, root_pos[k], root_rot[k], q[k], weights
+        )
+    h = int(ctx.params["motion"]["harmonics"])
+    root_rot = np.unwrap(root_rot, axis=0)
+    root_pos, root_rot, q = (
+        rot.periodic_lowpass(a, h) for a in (root_pos, root_rot, np.unwrap(q, axis=0))
+    )
+    fitted = model.keypoints(root_pos, root_rot, q, names)
+    err = np.linalg.norm(fitted - positions, axis=-1)
+    per_joint = {n: float(np.sqrt(np.mean(err[:, j] ** 2))) for j, n in enumerate(names)}
+    effectors = list(subject.end_effectors)
+    per_foot = {e: {"rms_m": per_joint[e], "max_m": float(err[:, names.index(e)].max()),
+                    "max_over_stride": float(err[:, names.index(e)].max() / max(stride_len, 1e-9))} for e in effectors}  # fmt: skip
+
+    # workspace and distance to singular configurations, per foot
+    Rw, pw = model.fk(root_pos, root_rot, q)
+    Rroot = Rw[model.root]
+    workspace = {}
+    for e in effectors:
+        j = names.index(e)
+        chain = subject.chain(e)
+        local = np.einsum("kji,kj->ki", Rroot, fitted[:, j] - pw[model.root])
+        base = np.einsum(
+            "kji,kj->ki", Rroot, fitted[:, names.index(chain[0].origin)] - pw[model.root]
+        )
+        leg = sum(float(np.linalg.norm(rest[l.tip] - rest[l.origin])) for l in chain)
+        dofs = model.chain_dofs(chain[-1].id)
+        sv = np.array([np.linalg.svd(model.point_jacobian(e, root_pos[k], root_rot[k], q[k], dofs), compute_uv=False)[: min(3, len(dofs))]
+                       for k in range(K)]) / leg if dofs else np.zeros((K, 1))  # fmt: skip
+        reach = np.linalg.norm(local - base, axis=-1) / leg
+        workspace[e] = {
+            "frame": "root link", "observed_box_min_m": local.min(0), "observed_box_max_m": local.max(0),
+            "leg_length_m": leg, "observed_reach_min": float(reach.min()), "observed_reach_max": float(reach.max()),
+            "chain_dof": len(dofs), "singularity_measure_min": float(sv[:, -1].min()), "singularity_measure_at_cycle": float(np.argmin(sv[:, -1]) / K),
+            "note": "smallest singular value of the foot Jacobian over leg length; 0 is singular. Observed over one cycle, not a limit.",
+        }  # fmt: skip
+
+    # -- 4: assemble the graph ------------------------------------------------------------------
+    cam_forward = np.array(cameras.cameras[0].rotation)[2] if mode == "A" else None
+    small, big_spread, close = (
+        float(p["small_range_deg"]),
+        float(p["bootstrap_spread_deg"]),
+        float(p["margin_small"]),
+    )
+    g_joints, ambiguities, reasons = [], [], []
+    for mjoint in model.joints:
+        link = subject.link(mjoint.child)
+        order = ranked[link.id]
+        f = order[0]
+        qs = np.degrees(q[:, model.slices[mjoint.id]])
+        runner = next((c for c in order[1:] if np.isfinite(c.score)), None)
+        margin = float(runner.score - f.score) if runner and np.isfinite(f.score) else None
+        base = min(conf_kp[link.tip], conf_kp[link.origin])
+        m_factor = 1.0 if margin is None else float(1 - np.exp(-max(margin, 0.0) / close))
+        world = joints.world_axes(f, R[link.parent])
+        coords, flagged = [], []
+        for i in range(f.dof):
+            rng_deg = float(np.ptp(qs[:, i]))
+            sp = spread[link.id][i] if spread[link.id] else None
+            prov = kin_prov
+            if cam_forward is not None and abs(float(np.mean(world[:, i] @ cam_forward))) < 0.7:
+                prov = (
+                    Provenance.synthetic
+                )  # a rotation the single camera cannot see: held by the template
+                flagged.append(
+                    (
+                        "synthetic_only",
+                        f"axis {i}",
+                        "the single view does not see this rotation; it follows the template",
+                    )
+                )
+            elif data_prov == Provenance.synthetic:
+                flagged.append(
+                    ("synthetic_only", f"axis {i}", "every source of this capture is synthetic")
+                )
+            if rng_deg < small:
+                flagged.append(
+                    (
+                        "small_range",
+                        f"axis {i}",
+                        f"observed range {rng_deg:.1f} deg is under {small:.0f} deg",
+                    )
+                )
+            if sp is not None and sp > big_spread:
+                flagged.append(
+                    (
+                        "bootstrap_spread",
+                        f"axis {i}",
+                        f"axis moves {sp:.1f} deg across resampled cycles",
+                    )
+                )
+            if (
+                abs(float(f.axes[i] @ bones[link.id])) > 0.7
+                and float(np.mean(s_roll[link.id])) > 0.35
+            ):
+                flagged.append(
+                    (
+                        "unobserved_axis",
+                        f"axis {i}",
+                        "the axis runs along the bone and the roll about the bone is poorly seen",
+                    )
+                )
+            c = base * min(1.0, rng_deg / small) / (1.0 + ((sp or 0.0) / big_spread) ** 2)
+            coords.append(Coordinate(
+                id=f"{mjoint.id}:{i}", axis_parent=np.round(f.home @ f.axes[i], 5).tolist(), axis_child=np.round(f.axes[i], 5).tolist(),
+                observed_range_deg=[round(float(qs[:, i].min()), 2), round(float(qs[:, i].max()), 2)],
+                trajectory_deg=np.round(qs[:, i], 3).tolist(), confidence=round(float(c), 3), provenance=prov, axis_spread_deg=None if sp is None else round(sp, 2),
+            ))  # fmt: skip
+        if margin is not None and margin < close and runner is not None:
+            flagged.append(
+                (
+                    "close_alternative",
+                    "type",
+                    f"{runner.model} scores within {margin:.1f} of {f.model}",
+                )
+            )
+        for reason, parameter, detail in flagged:
+            ambiguities.append(
+                Ambiguity(joint=mjoint.id, parameter=parameter, reason=reason, detail=detail)
+            )
+        j_conf = (
+            float(
+                np.mean([c.confidence for c in coords])
+                if coords
+                else base / (1.0 + (f.residual_deg / 5.0) ** 2)
+            )
+            * m_factor
+        )
+        j_prov = (
+            Provenance.synthetic if any(c.provenance == "synthetic" for c in coords) else kin_prov
+        )
+        chosen_by = "set by hand with `compare`/`set`" if link.joint in forced else "lowest score"
+        ranges = ", ".join(
+            f"{c.observed_range_deg[1] - c.observed_range_deg[0]:.0f} deg" for c in coords
+        )
+        reason = (f"{f.model} ({chosen_by}): leftover rotation {f.residual_deg:.1f} deg RMS"
+                  + (f", observed range {ranges}" if coords else "")
+                  + (f"; next best {runner.model} at +{margin:.1f}" if margin is not None else "")
+                  + (f"; the subject config expects {link.expected}" if link.expected else ""))  # fmt: skip
+        reasons.append((mjoint.id, reason, [x for x in flagged]))
+        cands = []
+        for c in order:
+            if getattr(c, "degenerate", False) and c.model != f.model:
+                # its spare axis is arbitrary: publishing it would be publishing round-off
+                cands.append(
+                    Candidate(
+                        model=c.model,
+                        dof=c.dof,
+                        residual_deg=round(c.residual_deg, 3),
+                        score=1e9,
+                        prior=round(c.prior, 4),
+                        degenerate=True,
+                    )
+                )
+                continue
+            cands.append(Candidate(
+                model=c.model, dof=c.dof, residual_deg=round(c.residual_deg, 3), score=round(float(c.score), 2) if np.isfinite(c.score) else 1e9,
+                prior=round(c.prior, 4), home=np.round(rot.log(c.home), 6).tolist(),
+                coordinates=[Coordinate(id=f"{mjoint.id}:{i}", axis_parent=np.round(c.home @ c.axes[i], 5).tolist(), axis_child=np.round(c.axes[i], 5).tolist(),
+                                        observed_range_deg=[round(float(np.degrees(c.angles[:, i].min())), 2), round(float(np.degrees(c.angles[:, i].max())), 2)],
+                                        trajectory_deg=np.round(np.degrees(c.angles[:, i]), 3).tolist(), confidence=round(base, 3), provenance=j_prov)
+                             for i in range(c.dof)],
+            ))  # fmt: skip
+        g_joints.append(GraphJoint(
+            id=mjoint.id, parent=mjoint.parent, child=mjoint.child, type=f.model, origin_m=np.round(mjoint.origin, 6).tolist(),
+            home=np.round(rot.log(f.home), 6).tolist(), coordinates=coords, confidence=round(j_conf, 3), provenance=j_prov,
+            residual_deg=round(f.residual_deg, 3), margin=None if margin is None else round(margin, 2), reason=reason, candidates=cands,
+            ambiguous=bool(flagged) and any(r[0] != "synthetic_only" or "single view" in r[2] for r in flagged),
+        ))  # fmt: skip
+    sk_links = {l.id: l for l in sk.links}
+    g_links = []
+    for link in subject.links:
+        s = sk_links[link.id]
+        quantities = [x for x in (s.length_m, s.radius_m) if x is not None] + [
+            j.rest_position_m for j in sk.joints if j.present and j.link == link.id
+        ]
+        g_links.append(GraphLink(
+            id=link.id, parent=link.parent, tip_m=None if link.tip is None else np.round(rest[link.tip] - rest[link.origin], 6).tolist(),
+            points_m={k: np.round(off, 6).tolist() for k, (owner, off) in model.points.items() if owner == link.id},
+            length_m=None if s.length_m is None else s.length_m.value, radius_m=s.radius_m.value,
+            provenance=(s.length_m or s.radius_m).provenance, confidence=float((s.length_m or s.radius_m).confidence or 0.0),
+            credibility=round(float(np.mean([x.provenance in OBSERVED for x in quantities])) if quantities else 0.0, 3),
+        ))  # fmt: skip
+
+    # -- 6: exports, replay ---------------------------------------------------------------------
+    target = 1.0
+    for key, val in project.requirements.target_scale.items():
+        spec = template.dimensions.get(key[:-2] if key.endswith("_m") else key)
+        have = dimension(rest, spec, subject.end_effectors) if spec else None
+        if have and val.value:
+            target = float(val.value) / have
+            break
+    radii = {l.id: float(sk_links[l.id].radius_m.value) for l in subject.links}
+    segs = segments_of(subject, rest)
+    header = (f"Junkyard Biomimicry {project.file.name}: fitted kinematic model, estimated from media. "
+              "Kinematics only: masses are nominal, there are no joint ranges and no contacts.")  # fmt: skip
+    xml = mjcf.build(model, project.file.name, radii, segs, header)
+    xml = mjcf.build(model, project.file.name, radii, segs, header, mjcf.servo_gains(xml))
+    ctx.write_text("robot.mjcf", xml)
+    qpos = mjcf.qpos_of(root_pos, root_rot, q)
+    rep = mjcf.replay(xml, qpos, period, [f"kp_{n}" for n in names])
+    kin_err = float(np.linalg.norm(rep["kinematic"] - fitted, axis=-1).max()) * target
+    foot_idx = [names.index(e) for e in effectors]
+    ctl_err = (
+        float(np.linalg.norm(rep["controlled"][:, foot_idx] - fitted[:, foot_idx], axis=-1).max())
+        * target
+    )
+    urdf_path = project.path("robot.urdf")
+    ctx.write_text("robot.urdf", urdf.build(model, project.file.name, radii, segs, header))
+    try:
+        pin_err = (
+            float(
+                np.linalg.norm(
+                    urdf.pinocchio_points(urdf_path, model, root_pos, root_rot, q, names) - fitted,
+                    axis=-1,
+                ).max()
+            )
+            * target
+        )
+        pin_note = None
+    except Exception as exc:  # reported by the gate below, never hidden
+        pin_err, pin_note = None, f"{type(exc).__name__}: {exc}"
+    ctx.write_text("export/motion.bvh", bvh.build(model, root_pos, root_rot, q, period))
+    ctx.write_model(
+        "loops",
+        Loops(
+            meta=project.meta("loops"),
+            loops=[],
+            note="The fitted graph is a tree: no kinematic loop.",
+        ),
+    )
+
+    # -- 7: signatures --------------------------------------------------------------------------
+    paths, profiles = {}, {}
+    for e in effectors:
+        local = np.einsum("kji,kj->ki", Rroot, fitted[:, names.index(e)] - pw[model.root])
+        sig = signatures.path_signature(local)
+        paths[e] = PathSignature(**{k: (np.round(v, 6).tolist() if isinstance(v, np.ndarray) else v) for k, v in sig.items()},
+                                 provenance=kin_prov, confidence=round(conf_kp[e], 3))  # fmt: skip
+    for gj in g_joints:
+        for c in gj.coordinates:
+            sig = signatures.profile_signature(np.array(c.trajectory_deg))
+            profiles[c.id] = ProfileSignature(
+                **sig, provenance=c.provenance, confidence=c.confidence
+            )
+    sig_problems = signatures.problems(
+        {k: v.descriptor for k, v in paths.items()}, {k: v.descriptor for k, v in profiles.items()}
+    )
+    ctx.write_model("signatures", Signatures(
+        meta=project.meta("signatures"), library=signatures.library_info(), paths=paths, profiles=profiles,
+        motion_signature={"input": {"kind": "cycle", "unit": "cycle", "samples": K}, "output": {"kind": "foot paths in the root link frame and joint angles", "units": ["m", "deg"]},
+                          "paths": {k: v.descriptor for k, v in paths.items()}, "profiles": {k: v.descriptor for k, v in profiles.items()}},
+    ))  # fmt: skip
+
+    validation = {
+        "ik_residual_m": {"per_joint_rms": per_joint, "overall_rms": float(np.sqrt(np.mean(err**2))), "before_refinement_rms": float(np.sqrt(np.mean(direct**2)))},
+        "per_foot": per_foot, "stride_length_m": stride_len,
+        "mujoco": {"kinematic_max_m": kin_err, "position_control_foot_max_m": ctl_err, "slow_factor": rep["slow_factor"], "tracking_max_rad": rep["tracking_rad"],
+                   "at_target_scale": target},
+        "pinocchio": {"max_m": pin_err, "error": pin_note}, "bootstrap": {"replicates": n_boot if cycles_used >= 3 else 0, "cycles": int(cycles_used)},
+    }  # fmt: skip
+    ctx.write_model("kinematic_graph", KinematicGraph(
+        meta=project.meta("kinematic_graph"), root=model.root,
+        root_trajectory={"position_m": np.round(root_pos, 6).tolist(), "rotation": np.round(root_rot, 6).tolist()},
+        stride_m=np.round(stride, 6).tolist(), links=g_links, joints=g_joints, dof=model.ndof, ambiguities=ambiguities,
+        validation=clean(validation), workspace=clean(workspace),
+    ))  # fmt: skip
+    ctx.write_arrays("kinematics.npz", "kinematics", {"positions": fitted, "root_position": root_pos, "root_rotation": root_rot, "q": q,
+                                                      "replay_controlled": rep["controlled"], "names": np.array(names), "coordinates": np.array(model.coordinate_names())})  # fmt: skip
+
+    # -- 8: explain -----------------------------------------------------------------------------
+    lines = ["## Why each joint type was chosen", "",
+             "Each joint was fitted as fixed, hinge, two-axis and ball. The score adds the leftover rotation (in units of its uncertainty), "
+             "a charge per parameter and the prior from the subject config; the lowest score wins.", ""]  # fmt: skip
+    for jid, reason, flagged in reasons:
+        lines.append(f"- **{jid}**: {reason}.")
+        for r, parameter, detail in flagged:
+            lines.append(f"  - ambiguous ({r.replace('_', ' ')}, {parameter}): {detail}.")
+    lines += ["", "## What stays ambiguous", ""]
+    if ambiguities:
+        counts: dict[str, int] = {}
+        for a in ambiguities:
+            counts[a.reason] = counts.get(a.reason, 0) + 1
+        lines.append(
+            ", ".join(f"{n} x {r.replace('_', ' ')}" for r, n in sorted(counts.items()))
+            + ". Details are listed per joint above and in `kinematic_graph.json`."
+        )
+    else:
+        lines.append("Nothing was flagged.")
+    lines += ["", "Observed ranges are what this one cycle shows. They are not joint limits.", ""]
+    ctx.write_text("reports/explain.md", "\n".join(lines))
+
+    # -- gates ----------------------------------------------------------------------------------
+    thr = float(p["foot_path_fraction"])
+    worst = max(v["max_over_stride"] for v in per_foot.values())
+    ctx.gate(
+        "foot_paths",
+        "Fitted model against Step 2 foot paths (share of stride length)",
+        worst <= thr,
+        value=worst,
+        threshold=f"<= {thr}",
+        blocking=True,
+    )
+    tol = float(p["replay_tolerance_m"])
+    ctx.gate(
+        "mjcf_loads",
+        "MJCF loads in MuJoCo and reproduces the fitted model",
+        kin_err <= tol,
+        value=kin_err,
+        threshold=f"<= {tol}",
+        unit="m",
+        blocking=True,
+    )
+    ctx.gate("mjcf_replay", "MuJoCo position-control replay against the fitted foot paths", ctl_err <= tol, value=ctl_err, threshold=f"<= {tol}", unit="m",
+             blocking=True, detail=f"at target scale x{target:.3f}, played {rep['slow_factor']:.0f}x slower than the gait")  # fmt: skip
+    ctx.gate("urdf_pinocchio", "URDF loads in Pinocchio and reproduces the fitted model", pin_err is not None and pin_err <= tol, value=pin_err,
+             threshold=f"<= {tol}", unit="m", blocking=True, detail=pin_note)  # fmt: skip
+    complete = all(
+        j.type
+        and j.confidence is not None
+        and j.provenance
+        and len(j.coordinates) == joints.DOF[j.type]
+        for j in g_joints
+    )
+    ctx.gate(
+        "joints_complete",
+        "Every joint has a type, axes, a confidence and a provenance",
+        complete,
+        blocking=True,
+        value=len(g_joints),
+    )
+    ctx.gate("signatures", "Signatures accepted by the library format", not sig_problems, blocking=True, value=len(paths) + len(profiles),
+             detail="; ".join(sig_problems) or None)  # fmt: skip
+    listed = {(a.joint, a.parameter) for a in ambiguities if a.reason == "small_range"}
+    expected_small = {
+        (j.id, f"axis {i}")
+        for j in g_joints
+        for i, c in enumerate(j.coordinates)
+        if c.observed_range_deg[1] - c.observed_range_deg[0] < small
+    }
+    ctx.gate(
+        "ambiguity_report",
+        "Low-observability joints listed with reasons",
+        expected_small <= listed,
+        blocking=True,
+        value=len(ambiguities),
+    )
+    ctx.numbers.update({"dof": model.ndof, "joint_types": {j.id: j.type for j in g_joints}, "ik_rms_m": round(validation["ik_residual_m"]["overall_rms"], 5),
+                        "ambiguities": len(ambiguities)})  # fmt: skip
