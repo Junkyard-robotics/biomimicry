@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>/*THREE*/</script>
+<script>
+// Renders a capsule figure from keypoint positions. Input is set by the caller in window.SCENE.
+(function () {
+  const S = window.SCENE, T = THREE;
+  const renderer = new T.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+  renderer.setPixelRatio(1); renderer.setSize(S.width, S.height, false);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const scene = new T.Scene(); scene.background = new T.Color(0xf7f7f5);
+  scene.add(new T.HemisphereLight(0xffffff, 0xb8b8b8, 2.2));
+  const sun = new T.DirectionalLight(0xffffff, 1.4); sun.position.set(2, 3, 6); scene.add(sun);
+  const floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({color: 0xd9d9d6}));
+  scene.add(floor);
+  const camera = new T.PerspectiveCamera(30, S.width / S.height, 0.05, 500);
+  const coat = new T.MeshStandardMaterial({color: S.colour || 0xb07a45, roughness: 0.85});
+  const dark = new T.MeshStandardMaterial({color: 0x4a3524, roughness: 0.9});
+  const p0 = S.frames[0].p, v0 = new T.Vector3(), v1 = new T.Vector3();
+  const parts = S.segments.map(seg => {
+    const len = v0.fromArray(p0, seg.a * 3).distanceTo(v1.fromArray(p0, seg.b * 3));
+    const g = new T.CapsuleGeometry(seg.radius, len, 8, 18); g.translate(0, len / 2, 0);
+    const m = new T.Mesh(g, seg.dark ? dark : coat); m.userData = seg; scene.add(m); return m;
+  });
+  const up = new T.Vector3(0, 1, 0), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3();
+  window.renderFrame = function (i) {
+    const f = S.frames[i];
+    for (const m of parts) {
+      const s = m.userData;
+      a.fromArray(f.p, s.a * 3); b.fromArray(f.p, s.b * 3); d.subVectors(b, a);
+      m.position.copy(a); m.quaternion.setFromUnitVectors(up, d.normalize());
+    }
+    camera.fov = S.fov; camera.up.fromArray(S.up);
+    camera.position.fromArray(f.eye); camera.lookAt(f.target[0], f.target[1], f.target[2]);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', 0.93);
+  };
+  window.frameCount = S.frames.length;
+})();
+</script></body></html>

@@ -1,0 +1,60 @@
+# Recipe of the synthetic example with the proportions of the quadruped template.
+# `jy-bio synth examples/synth_dog/synth.yaml --out examples/synth_dog` rebuilds everything here.
+schema_version: "1.0"
+name: synth_dog
+title: Synthetic quadruped, template proportions
+description: >
+  A computer-rendered quadruped with the proportions of the template, walking with a
+  lateral-sequence gait. Every joint angle, axis and contact is known exactly, so each capture
+  mode is scored against the true answer.
+subject: quadruped
+body_length_m: 0.52
+resolution: [960, 540]
+primary: c
+proportions: {}
+gait:
+  period_s: 0.9
+  stride_bl: 0.75
+  duty_factor: 0.62
+  crouch: 0.92
+  step_height_bl: 0.10
+  stance_offset_bl: -0.02
+  circumduction_bl: 0.08
+  touchdown: {fore_paw_l: 0.0, hind_paw_r: 0.25, fore_paw_r: 0.5, hind_paw_l: 0.75}
+trunk: {sway_bl: 0.03, bob_bl: 0.012, surge_bl: 0.0, roll_deg: 3.0, pitch_deg: 1.5, yaw_deg: 3.0}
+distal:
+  default: {stance_deg: 8.0, swing_deg: -30.0}
+appendages:
+  neck: {axis: [0, 1, 0], amplitude_deg: 6.0, harmonic: 2, phase: 0.1}
+  tail: {axis: [0, 0, 1], amplitude_deg: 14.0, harmonic: 1, phase: 0.3}
+captures:
+  a:
+    title: Single side view
+    mode: A
+    fps: 30
+    duration_s: 5.0
+    views:
+      - {view: side_left, azimuth_deg: 92.0, elevation_deg: 2.0, distance_bl: 10.0, fov_deg: 40.0}
+  b:
+    title: Four synchronised, calibrated views
+    mode: B
+    fps: 30
+    duration_s: 5.0
+    views:
+      - {view: side_left, azimuth_deg: 82.0, elevation_deg: 6.0, distance_bl: 10.0, fov_deg: 40.0}
+      - {view: side_right, azimuth_deg: -75.0, elevation_deg: 14.0, distance_bl: 10.5, fov_deg: 40.0}
+      - {view: front_quarter_left, azimuth_deg: 24.0, elevation_deg: 18.0, distance_bl: 11.0, fov_deg: 36.0}
+      - {view: rear_quarter_right, azimuth_deg: -158.0, elevation_deg: 22.0, distance_bl: 11.0, fov_deg: 36.0}
+  c:
+    title: Four separate views, unsynchronised (imitating AI-generated clips)
+    mode: C
+    imitates: ai_generated
+    fps: 30
+    duration_s: 6.0
+    tracking: true
+    proportion_drift: 0.025
+    views:
+      - {view: side_left, azimuth_deg: 95.0, elevation_deg: 3.0, distance_bl: 14.0, fov_deg: 12.0, speed: 1.0, start_phase: 0.13, size: 1.0}
+      - {view: front, azimuth_deg: 6.0, elevation_deg: 5.0, distance_bl: 14.0, fov_deg: 15.0, speed: 0.92, start_phase: 0.58, size: 1.08}
+      - {view: front_quarter_left, azimuth_deg: 38.0, elevation_deg: 8.0, distance_bl: 14.0, fov_deg: 12.0, speed: 1.09, start_phase: 0.31, size: 0.93}
+      - {view: rear, azimuth_deg: 174.0, elevation_deg: 6.0, distance_bl: 14.0, fov_deg: 15.0, speed: 0.96, start_phase: 0.82, size: 1.05}

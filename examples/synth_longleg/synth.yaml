@@ -1,0 +1,69 @@
+# Recipe of the second synthetic example: other proportions and another gait timing, to show
+# that nothing in the code is tuned to one subject (invariant V6).
+schema_version: "1.0"
+name: synth_longleg
+title: Synthetic quadruped, long legs and a trot
+description: >
+  The same template with a shorter trunk, longer legs and a trotting gait (diagonal pairs).
+  It runs through the same code and thresholds as the first example.
+subject: quadruped
+body_length_m: 0.60
+resolution: [960, 540]
+primary: c
+proportions:
+  trunk_length: 0.85
+  trunk_width: 1.1
+  upper_arm_l: 1.25
+  forearm_l: 1.45
+  metacarpus_l: 1.2
+  thigh_l: 1.2
+  shank_l: 1.45
+  metatarsus_l: 1.25
+  neck: 1.2
+  tail: 0.7
+gait:
+  period_s: 0.62
+  stride_bl: 1.15
+  duty_factor: 0.48
+  crouch: 0.93
+  step_height_bl: 0.14
+  stance_offset_bl: -0.03
+  circumduction_bl: 0.10
+  touchdown: {fore_paw_l: 0.0, hind_paw_r: 0.04, fore_paw_r: 0.5, hind_paw_l: 0.54}
+trunk: {sway_bl: 0.02, bob_bl: 0.02, surge_bl: 0.0, roll_deg: 2.0, pitch_deg: 2.0, yaw_deg: 2.5}
+distal:
+  default: {stance_deg: 10.0, swing_deg: -40.0}
+appendages:
+  neck: {axis: [0, 1, 0], amplitude_deg: 4.0, harmonic: 2, phase: 0.4}
+  tail: {axis: [0, 0, 1], amplitude_deg: 10.0, harmonic: 2, phase: 0.0}
+captures:
+  a:
+    title: Single side view
+    mode: A
+    fps: 30
+    duration_s: 4.0
+    views:
+      - {view: side_right, azimuth_deg: -88.0, elevation_deg: 3.0, distance_bl: 11.0, fov_deg: 44.0}
+  b:
+    title: Four synchronised, calibrated views
+    mode: B
+    fps: 30
+    duration_s: 4.0
+    views:
+      - {view: side_left, azimuth_deg: 98.0, elevation_deg: 10.0, distance_bl: 11.0, fov_deg: 44.0}
+      - {view: side_right, azimuth_deg: -84.0, elevation_deg: 5.0, distance_bl: 11.0, fov_deg: 44.0}
+      - {view: front_quarter_right, azimuth_deg: -30.0, elevation_deg: 20.0, distance_bl: 12.0, fov_deg: 40.0}
+      - {view: rear_quarter_left, azimuth_deg: 150.0, elevation_deg: 16.0, distance_bl: 12.0, fov_deg: 40.0}
+  c:
+    title: Four separate views, unsynchronised (imitating AI-generated clips)
+    mode: C
+    imitates: ai_generated
+    fps: 30
+    duration_s: 5.0
+    tracking: true
+    proportion_drift: 0.025
+    views:
+      - {view: side_right, azimuth_deg: -84.0, elevation_deg: 4.0, distance_bl: 14.0, fov_deg: 14.0, speed: 1.0, start_phase: 0.4, size: 1.0}
+      - {view: front, azimuth_deg: -7.0, elevation_deg: 3.0, distance_bl: 14.0, fov_deg: 17.0, speed: 1.07, start_phase: 0.05, size: 0.94}
+      - {view: front_quarter_left, azimuth_deg: 52.0, elevation_deg: 10.0, distance_bl: 14.0, fov_deg: 14.0, speed: 0.93, start_phase: 0.7, size: 1.06}
+      - {view: top, azimuth_deg: 90.0, elevation_deg: 82.0, distance_bl: 14.0, fov_deg: 12.0, speed: 1.04, start_phase: 0.22, size: 0.97}

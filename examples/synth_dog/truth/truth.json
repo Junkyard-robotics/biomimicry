@@ -1,0 +1,60 @@
+{
+ "schema_version": "1.0",
+ "samples": 64,
+ "keypoints": ["shoulder_l","shoulder_r","hip_l","hip_r","neck_base","tail_base","head_base","nose","tail_tip","elbow_l","wrist_l","fore_paw_l","elbow_r","wrist_r","fore_paw_r","knee_l","hock_l","hind_paw_l","knee_r","hock_r","hind_paw_r"],
+ "end_effectors": ["fore_paw_l","fore_paw_r","hind_paw_l","hind_paw_r"],
+ "joint_types": {
+  "shoulder_joint_l": "universal",
+  "elbow_joint_l": "hinge",
+  "wrist_joint_l": "hinge",
+  "shoulder_joint_r": "universal",
+  "elbow_joint_r": "hinge",
+  "wrist_joint_r": "hinge",
+  "hip_joint_l": "universal",
+  "knee_joint_l": "hinge",
+  "hock_joint_l": "hinge",
+  "hip_joint_r": "universal",
+  "knee_joint_r": "hinge",
+  "hock_joint_r": "hinge",
+  "neck_joint": "hinge",
+  "head_joint": "fixed",
+  "tail_joint": "hinge"
+ },
+ "bone_lengths_m": {
+  "neck": 0.205777,
+  "head": 0.160937,
+  "tail": 0.226713,
+  "upper_arm_l": 0.157904,
+  "forearm_l": 0.177452,
+  "metacarpus_l": 0.08358,
+  "upper_arm_r": 0.157904,
+  "forearm_r": 0.177452,
+  "metacarpus_r": 0.08358,
+  "thigh_l": 0.171602,
+  "shank_l": 0.191226,
+  "metatarsus_l": 0.131234,
+  "thigh_r": 0.171602,
+  "shank_r": 0.191226,
+  "metatarsus_r": 0.131234
+ },
+ "body_length_m": 0.52,
+ "dimensions": {
+  "body_length_m": 0.52,
+  "shoulder_height_m": 0.404308,
+  "hip_height_m": 0.445776,
+  "elbow_height_m": 0.259172,
+  "knee_height_m": 0.290273
+ },
+ "gait": {
+  "period_s": 0.9,
+  "stride_length_m": 0.39,
+  "speed_m_s": 0.433333,
+  "duty_factor": 0.62,
+  "touchdown_cycle": {
+   "fore_paw_l": 0.0,
+   "fore_paw_r": 0.5,
+   "hind_paw_l": 0.75,
+   "hind_paw_r": 0.25
+  }
+ }
+}

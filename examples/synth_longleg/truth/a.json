@@ -1,0 +1,26 @@
+{
+ "schema_version": "1.0",
+ "mode": "A",
+ "fps": 30.0,
+ "frames": 120,
+ "image_size": [960,540],
+ "views": {
+  "side_right": {
+   "azimuth_deg": -88.0,
+   "elevation_deg": 3.0,
+   "focal_px": 1188.04169,
+   "principal_px": [480.0,270.0],
+   "rotation": [
+    [0.999391,0.034899,0.0],
+    [0.001826,-0.052304,-0.99863],
+    [-0.034852,0.998021,-0.052336]
+   ],
+   "tracking": false,
+   "speed": 1.0,
+   "start_phase": 0.0,
+   "size": 1.0,
+   "period_s": 0.62,
+   "translation_m": [0.0,0.552435,6.628952]
+  }
+ }
+}

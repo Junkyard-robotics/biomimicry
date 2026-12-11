@@ -1,0 +1,26 @@
+schema_version: '1.0'
+intended_function: Walk on flat ground.
+motion_intent: Steady walking cycle.
+target_scale:
+  body_length_m:
+    value: 0.6
+    unit: m
+    provenance: synthetic
+    confidence: 1.0
+    note: Declared by the synthetic recipe; not a physical measurement.
+known_dimensions:
+  body_length_m:
+    value: 0.6
+    unit: m
+    provenance: synthetic
+    confidence: 1.0
+    note: Declared by the synthetic recipe; not a physical measurement.
+mass_kg: null
+assumptions:
+- Flat ground.
+- Steady periodic gait.
+- 'Synthetic subject: every quantity is tagged synthetic.'
+unknowns:
+- mass
+- joint torque
+- joint limits
