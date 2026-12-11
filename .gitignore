@@ -1,0 +1,28 @@
+# build outputs
+build/
+dist/
+site/*
+!site/README.md
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+
+# model weights are never committed (they are downloaded at install, each licence printed)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.h5
+*.pb
+*.tflite
+*.weights
+
+# Private footage, unmasked cuts and detector cache
+**/media/raw/
+**/media/clips/
+**/media/.clip-cache/
+**/media/.clip-work-*/
