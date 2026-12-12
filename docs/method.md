@@ -102,10 +102,19 @@ fallback and the opposite side as a second source. `body.glb` holds one lofted s
 
 ## 7. Step 2d: motion and gait
 
-**Link frames.** The trunk frame is the rigid fit of the template trunk points to the estimated ones. For a
-limb link, the bone gives the direction; the roll about the bone comes from the plane of the limb (the
-normals of the bends at both ends, weighted by the squared sine of the bend, since a straight limb defines
-no plane). Each frame carries two uncertainties: direction and roll.
+**Rigid skeleton.** The fused points are tracked by a MuJoCo model of the skeleton (a free root, a ball
+joint per link, a site per keypoint) with [mink](https://github.com/kevinzakka/mink): position tasks on the
+keypoints, strong position tasks that hold each stance foot on its planted point, and a weak posture task
+that keeps the roll about each bone near the rest pose where the points do not show it. The positions
+written by this step are those of the rigid skeleton, so bone lengths are constant by construction and a
+planted foot does not slide. No joint type is assumed here. The rule of the first release (below) remains
+as `params.motion.solver: geometric`, and still gives the two uncertainties of each link frame.
+
+**Link frames (uncertainties, and the `geometric` solver).** The trunk frame is the rigid fit of the
+template trunk points to the estimated ones. For a limb link, the bone gives the direction; the roll about
+the bone comes from the plane of the limb (the normals of the bends at both ends, weighted by the squared
+sine of the bend, since a straight limb defines no plane). Each frame carries two uncertainties: direction
+and roll.
 
 **Gait.** A foot is planted while it is low and slow in the world frame, with hysteresis so that a stance
 is not broken into pieces. The trunk's forward speed is recovered from the planted feet. Touch-down and
@@ -120,23 +129,33 @@ phase offsets and the contact timeline.
 coordinates: fixed, hinge, universal (two crossing axes) or ball. Residuals are whitened by the two
 uncertainties of the link frame, so a rotation about the bone that the data cannot see does not vote.
 
-**Selection.** Models are ranked by an information criterion: the whitened misfit, plus a cost per
-parameter, minus a prior taken from the subject config's expected type. The number of harmonics each
-coordinate needs is chosen by the same criterion, so a smooth motion is not charged for detail it does not
-have. A model with a coordinate that does not move is the simpler model in disguise and is rejected.
+**Scores.** Every model is scored by an information criterion: the whitened misfit plus a cost per
+parameter, with equal priors. The number of harmonics each coordinate needs is chosen by the same criterion.
+A model with a coordinate that does not move is the simpler model in disguise and is marked degenerate.
 Every candidate is kept in the file with its residual and score.
 
-**Observability.** The single cycles are resampled (bootstrap) with the cameras held fixed, and each
-joint is refitted; the spread of each axis is its uncertainty. A joint is listed as ambiguous, with the
+**Type: anatomy first.** The joint starts as the type the subject config expects. The single cycles are
+resampled (bootstrap) with the cameras held fixed and every model is refitted on each resample. The
+expected type is replaced only by a model with more degrees of freedom that has the best score in at least
+90 % of the resamples and beats it by a median margin of 20 (`replace_share`, `replace_margin`). A poorer
+model that scores better because a coordinate moves little is listed as the runner-up, not chosen. When the
+expected type has a coordinate that a single camera cannot see, or that does not move at all, the richest
+model below it stands in, and the joint says so.
+
+**Observability and stability.** The spread of each axis over the resamples is its uncertainty. The whole
+identification is then rerun 20 times with the fused points perturbed by their own noise: the type rule
+applied to those runs must give the same type for every joint (blocking gate), and the axes should move by
+no more than three times their reported spread (reported gate). A joint is listed as ambiguous, with the
 reason, when the best two models are close, when an axis spreads widely, when a coordinate moves only a few
-degrees, when the capture mode cannot see it, or when all its sources are synthetic.
+degrees, when the capture mode cannot see it, when its type changes under noise, or when all its sources
+are synthetic.
 
 **Why the two axes of a two-axis joint are hard.** For small angles, a rotation about axis 1 followed by one
 about axis 2 is almost a single rotation about a combination of the two. The data then fixes the plane the
 two axes span better than each axis in it. The report gives both numbers.
 
 **The model.** The chosen joints form a tree of revolute coordinates under a free root. Inverse kinematics
-refits the coordinates to the step 2 positions, the result is low-passed, and the foot paths of the model
+(mink again, on the exported MuJoCo model) refits the coordinates to the step 2 positions, the result is low-passed, and the foot paths of the model
 are compared with those of step 2. Observed ranges are what this cycle shows; they are not joint limits and
 are exported as none.
 

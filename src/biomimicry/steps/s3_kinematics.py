@@ -168,67 +168,162 @@ def run(ctx: Ctx) -> None:
     forced = dict(p.get("alternatives") or {})
     rng = np.random.default_rng(ctx.seed)
 
-    # -- 1, 2: axis fitting and model selection -------------------------------------------------
-    ranked: dict[str, list[joints.JointFit]] = {}
-    bones = {}
-    for link in subject.links:
-        if link.parent is None:
-            continue
-        Q = np.einsum("kji,kjl->kil", R[link.parent], R[link.id])
-        bones[link.id] = rot.unit(rest[link.tip] - rest[link.origin])
-        ranked[link.id] = joints.select(Q, bones[link.id], np.hypot(s_dir[link.id], s_dir[link.parent]),
-                                        np.hypot(s_roll[link.id], s_roll[link.parent]), link.expected, p, forced.get(link.joint))  # fmt: skip
-    fits = {l: r[0] for l, r in ranked.items()}
+    # -- 1, 2: axis fitting; the type starts from the anatomical prior of the subject config -------
+    effectors = list(subject.end_effectors)
+    solver = "mink" if "solver_q" in motion else "geometric"
+    stance = np.array([gait.contact[e] for e in effectors], dtype=bool).T
+    e_idx = [names.index(e) for e in effectors]
 
-    # -- 3: bootstrap over cycles ---------------------------------------------------------------
+    def link_rotations(X: np.ndarray):
+        """Link rotations and their uncertainties for a cycle of positions, by the solver of step 2."""
+        Rg, sd, sr, _ = frames.link_frames(
+            X - motion["root_position"][:, None], subject, names, rest, motion["spread"]
+        )
+        if solver == "mink":
+            from biomimicry.adapters import mink_ik
+
+            planted = mink_ik.planted_targets(positions[:, e_idx], stance, stride)
+            w = np.clip(motion["confidence"], 0.05, 1.0)
+            Rg = mink_ik.solve(
+                subject,
+                names,
+                rest,
+                X,
+                w,
+                planted,
+                stance,
+                float(ctx.params["motion"]["stance_cost"]),
+                float(ctx.params["motion"]["posture_cost"]),
+                start=motion["solver_q"],
+            ).rotations
+        return Rg, sd, sr  # fmt: skip
+
+    def relative(Rset, sd, sr, link):
+        Q = np.einsum("kji,kjl->kil", Rset[link.parent], Rset[link.id])
+        return Q, np.hypot(sd[link.id], sd[link.parent]), np.hypot(sr[link.id], sr[link.parent])
+
+    cam_forward = np.array(cameras.cameras[0].rotation)[2] if mode == "A" else None
+
+    def unseen(f: joints.JointFit, link) -> bool:
+        """A single camera does not see a rotation about an axis that lies across its line of sight."""
+        if cam_forward is None or not f.dof or not np.isfinite(f.score):
+            return False
+        world = joints.world_axes(f, R[link.parent])
+        return any(abs(float(np.mean(world[:, i] @ cam_forward))) < 0.7 for i in range(f.dof))
+
+    free: dict[str, list[joints.JointFit]] = {}  # fits with equal priors: what the data alone says
+    bones = {}
+    moving = [l for l in subject.links if l.parent is not None]
+    for link in moving:
+        bones[link.id] = rot.unit(rest[link.tip] - rest[link.origin])
+        Q, sb, sr = relative(R, s_dir, s_roll, link)
+        free[link.id] = joints.select(Q, bones[link.id], sb, sr, None, p)
+
+    # -- 3: bootstrap over cycles: scores of every model and axes of every model, per resample -----
     all_names = [str(n) for n in fused["names"]]
     sel = [all_names.index(n) for n in names]
     scale = float(sk.scale.value)
     n_boot = int(p["bootstrap"])
-    spread: dict[str, list[float]] = {l: [] for l in fits}
     cycles_used = min(
         [len(fused[k]) for k in fused if k.startswith("boot__")] or [len(fused.get("boot3d", []))]
     )
+    cutoff = float(ctx.params["fusion"]["smooth_cutoff_harmonic"])
+
+    def refit(X: np.ndarray):
+        """Scores and axes of every model of every joint on a changed cycle, restarted from the full fits."""
+        Rb, sdb, srb = link_rotations(X)
+        scores, axes = {}, {}
+        for link in moving:
+            start = {f.model: f for f in free[link.id]}
+            Q, sb, sr = relative(Rb, sdb, srb, link)
+            again = joints.select(Q, bones[link.id], sb, sr, None, p, start=start)
+            scores[link.id] = {f.model: float(f.score) for f in again}
+            axes[link.id] = {
+                f.model: f.axes_parent() for f in again if f.dof and np.isfinite(f.score)
+            }
+        return scores, axes
+
+    boot_scores: dict[str, list[dict[str, float]]] = {l.id: [] for l in moving}
+    boot_axes: dict[str, list[dict[str, np.ndarray]]] = {l.id: [] for l in moving}
     if n_boot and cycles_used >= 3:
-        floor = np.radians(float(p["noise_floor_deg"]))
-        axes_seen: dict[str, list[np.ndarray]] = {l: [] for l in fits}
-        base_rel = positions - motion["root_position"][:, None]
         for delta in bootstrap_positions(fused, cameras, sel, scale, n_boot, rng):
-            Xb = base_rel + rot.periodic_smooth(
-                delta, float(ctx.params["fusion"]["smooth_cutoff_harmonic"])
-            )
-            Rb, sdb, srb, _ = frames.link_frames(Xb, subject, names, rest, motion["spread"])
-            for link in subject.links:
-                f = fits.get(link.id)
-                if f is None or not f.dof:
-                    continue
-                Q = np.einsum("kji,kjl->kil", Rb[link.parent], Rb[link.id])
-                sb = np.sqrt(np.hypot(sdb[link.id], sdb[link.parent]) ** 2 + floor**2)
-                sr = np.sqrt(np.hypot(srb[link.id], srb[link.parent]) ** 2 + floor**2)
-                fb = (
-                    joints.fit_model(f.model, Q, bones[link.id], sb, sr, start=(f.A, f.B))
-                    if f.model != "ball"
-                    else joints.fit_model("ball", Q, bones[link.id], sb, sr)
-                )
-                axes_seen[link.id].append(fb.axes_parent())
-        for l, seen in axes_seen.items():
-            f = fits[l]
-            if seen and f.dof:
-                ref = f.axes_parent()
-                spread[l] = [
-                    float(
-                        np.degrees(
-                            np.sqrt(
-                                np.mean(
-                                    [rot.angle_between(s[i], ref[i], axial=True) ** 2 for s in seen]
-                                )
-                            )
-                        )
-                    )
-                    for i in range(f.dof)
-                ]
+            scores, axes = refit(positions + rot.periodic_smooth(delta, cutoff))
+            for l in boot_scores:
+                boot_scores[l].append(scores[l])
+                boot_axes[l].append(axes[l])
     else:
-        ctx.notes.append(f"bootstrap skipped: {cycles_used} cycles available, 3 needed")
+        ctx.notes.append(
+            f"bootstrap skipped: {cycles_used} cycles available, 3 needed; joint types are the priors"
+        )
+
+    # -- decision: the prior, unless one alternative wins the resamples by a set margin (V20) ------
+    ranked: dict[str, list[joints.JointFit]] = {}
+    decisions: dict[str, dict] = {}
+    for link in moving:
+        d = joints.decide(
+            link.expected,
+            free[link.id],
+            boot_scores[link.id],
+            float(p["replace_share"]),
+            float(p["replace_margin"]),
+            {f.model for f in free[link.id] if unseen(f, link)},
+        )
+        if forced.get(link.joint):
+            d["model"], d["forced"] = forced[link.joint], True
+        decisions[link.id] = d
+        ranked[link.id] = sorted(free[link.id], key=lambda f, m=d["model"]: (f.model != m, f.score))
+    fits = {l: r[0] for l, r in ranked.items()}
+    spread: dict[str, list[float]] = {l: [] for l in fits}
+    for l, f in fits.items():
+        seen = [a[f.model] for a in boot_axes[l] if f.model in a]
+        if seen and f.dof:
+            ref = f.axes_parent()
+            spread[l] = [float(np.degrees(np.sqrt(np.mean([rot.angle_between(s[i], ref[i], axial=True) ** 2 for s in seen]))))
+                         for i in range(f.dof)]  # fmt: skip
+
+    # -- stability: the same decision on inputs perturbed by the noise of the fused points ---------
+    # Each perturbed run is scored like a resample. The type of a joint has changed when the rule,
+    # applied to the perturbed runs, gives another type than the one chosen above.
+    n_stab = int(p["stability_runs"])
+    changed: dict[str, str] = {}
+    favour: dict[str, dict[str, int]] = {}
+    axis_dev: dict[str, list[float]] = {l: [] for l in fits}
+    stab_rng = np.random.default_rng(ctx.seed + 1)
+    noise_sigma = np.nan_to_num(motion["spread"], nan=0.0)
+    seen_axes: dict[str, list[np.ndarray]] = {l: [] for l in fits}
+    stab_scores: dict[str, list[dict[str, float]]] = {l.id: [] for l in moving}
+    for _ in range(n_stab):
+        noise = rot.periodic_smooth(
+            stab_rng.normal(size=positions.shape) * noise_sigma[..., None], cutoff
+        )
+        scores, axes = refit(positions + noise)
+        for link in moving:
+            stab_scores[link.id].append(scores[link.id])
+            if fits[link.id].model in axes[link.id]:
+                seen_axes[link.id].append(axes[link.id][fits[link.id].model])
+    for link in moving:
+        d = decisions[link.id]
+        if d.get("forced") or not stab_scores[link.id]:
+            continue
+        again = joints.decide(
+            link.expected,
+            free[link.id],
+            stab_scores[link.id],
+            float(p["replace_share"]),
+            float(p["replace_margin"]),
+            {f.model for f in free[link.id] if unseen(f, link)},
+        )
+        # a type that replaced the prior must also win the perturbed runs; a kept prior must not lose them
+        # (moving between a prior and its stand-in is not a change of type: the joint is the prior by
+        # anatomy either way, and the stand-in is already listed as such)
+        if again["model"] not in (d["model"], d["prior"] if d["stand_in"] else d["model"]):
+            changed[link.joint] = again["model"]
+        favour[link.joint] = {m: round(w * n_stab) for m, w in again["wins"].items()}
+    for l, f in fits.items():
+        if seen_axes[l] and f.dof:
+            ref = f.axes_parent()
+            axis_dev[l] = [float(np.degrees(np.sqrt(np.mean([rot.angle_between(s[i], ref[i], axial=True) ** 2 for s in seen_axes[l]]))))
+                           for i in range(f.dof)]  # fmt: skip
 
     # -- 5: inverse kinematics of the fitted graph against the Step 2 cycle ------------------------
     model = build_model(subject, rest, fits)
@@ -242,10 +337,23 @@ def run(ctx: Ctx) -> None:
     )
     direct = np.linalg.norm(model.keypoints(root_pos, root_rot, q, names) - positions, axis=-1)
     weights = np.array([max(conf_kp[n], 0.05) for n in names])
-    for k in range(K):
-        root_pos[k], root_rot[k], q[k] = model.ik(
-            positions[k], names, root_pos[k], root_rot[k], q[k], weights
-        )
+    # the fitted graph follows the step-2 keypoints: mink on the MuJoCo model of the graph
+    from biomimicry.adapters import mink_ik
+
+    sk_links = {l.id: l for l in sk.links}
+    radii = {l.id: float(sk_links[l.id].radius_m.value) for l in subject.links}
+    segs = segments_of(subject, rest)
+    header = (f"Junkyard Biomimicry {project.file.name}: fitted kinematic model, estimated from media. "
+              "Kinematics only: masses are nominal, there are no joint ranges and no contacts.")  # fmt: skip
+    import mujoco
+
+    graph_model = mujoco.MjModel.from_xml_string(
+        mjcf.build(model, project.file.name, radii, segs, header)
+    )
+    solved, _ = mink_ik.track(graph_model, [f"kp_{n}" for n in names], positions, np.tile(weights, (K, 1)),
+                              mjcf.qpos_of(root_pos, root_rot, q), np.full(graph_model.nv, 1e-4), max_iterations=30, lm_damping=0.05)  # fmt: skip
+    root_pos, q = solved[:, :3], solved[:, 6:]
+    root_rot = rot.log(rot.rx(solved[:, 3]) @ rot.ry(solved[:, 4]) @ rot.rz(solved[:, 5]))
     h = int(ctx.params["motion"]["harmonics"])
     root_rot = np.unwrap(root_rot, axis=0)
     root_pos, root_rot, q = (
@@ -282,7 +390,6 @@ def run(ctx: Ctx) -> None:
         }  # fmt: skip
 
     # -- 4: assemble the graph ------------------------------------------------------------------
-    cam_forward = np.array(cameras.cameras[0].rotation)[2] if mode == "A" else None
     small, big_spread, close = (
         float(p["small_range_deg"]),
         float(p["bootstrap_spread_deg"]),
@@ -298,6 +405,10 @@ def run(ctx: Ctx) -> None:
         margin = float(runner.score - f.score) if runner and np.isfinite(f.score) else None
         base = min(conf_kp[link.tip], conf_kp[link.origin])
         m_factor = 1.0 if margin is None else float(1 - np.exp(-max(margin, 0.0) / close))
+        if (
+            decisions[link.id]["prior"] == f.model
+        ):  # held by anatomy: the data does not have to carry it alone
+            m_factor = max(m_factor, 0.5)
         world = joints.world_axes(f, R[link.parent])
         coords, flagged = [], []
         for i in range(f.dof):
@@ -357,7 +468,7 @@ def run(ctx: Ctx) -> None:
                 (
                     "close_alternative",
                     "type",
-                    f"{runner.model} scores within {margin:.1f} of {f.model}",
+                    f"{runner.model} scores {margin:+.1f} against {f.model} on the data alone",
                 )
             )
         for reason, parameter, detail in flagged:
@@ -375,7 +486,24 @@ def run(ctx: Ctx) -> None:
         j_prov = (
             Provenance.synthetic if any(c.provenance == "synthetic" for c in coords) else kin_prov
         )
-        chosen_by = "set by hand with `compare`/`set`" if link.joint in forced else "lowest score"
+        d = decisions[link.id]
+        if link.joint in forced:
+            chosen_by = "set by hand with `compare`/`set`"
+        elif d["replaced"]:
+            chosen_by = (f"replaces the prior {d['prior']}: best in {d['wins'].get(f.model, 0):.0%} of resampled cycles, "
+                         f"median margin {d['margin']}")  # fmt: skip
+        elif d["stand_in"]:
+            chosen_by = f"stands in for the prior {d['prior']}, which has a coordinate this capture does not show"
+        elif d["prior"] == f.model:
+            chosen_by = "anatomical prior of the subject config" + (
+                f"; {d['runner']} best in {d['wins'].get(d['runner'], 0):.0%} of resampled cycles, not enough to replace it"
+                if d["runner"] else "")  # fmt: skip
+        else:
+            chosen_by = "lowest score (no prior for this joint)"
+        if d["runner"] and not d["replaced"] and d["wins"].get(d["runner"], 0) >= 0.5:
+            flagged.append(("close_alternative", "type", f"{d['runner']} has the best score in {d['wins'][d['runner']]:.0%} of resampled cycles"))  # fmt: skip
+        if link.joint in changed:
+            flagged.append(("unstable_type", "type", f"the perturbed runs give {changed[link.joint]}: {favour.get(link.joint)}"))  # fmt: skip
         ranges = ", ".join(
             f"{c.observed_range_deg[1] - c.observed_range_deg[0]:.0f} deg" for c in coords
         )
@@ -413,7 +541,6 @@ def run(ctx: Ctx) -> None:
             residual_deg=round(f.residual_deg, 3), margin=None if margin is None else round(margin, 2), reason=reason, candidates=cands,
             ambiguous=bool(flagged) and any(r[0] != "synthetic_only" or "single view" in r[2] for r in flagged),
         ))  # fmt: skip
-    sk_links = {l.id: l for l in sk.links}
     g_links = []
     for link in subject.links:
         s = sk_links[link.id]
@@ -436,10 +563,6 @@ def run(ctx: Ctx) -> None:
         if have and val.value:
             target = float(val.value) / have
             break
-    radii = {l.id: float(sk_links[l.id].radius_m.value) for l in subject.links}
-    segs = segments_of(subject, rest)
-    header = (f"Junkyard Biomimicry {project.file.name}: fitted kinematic model, estimated from media. "
-              "Kinematics only: masses are nominal, there are no joint ranges and no contacts.")  # fmt: skip
     xml = mjcf.build(model, project.file.name, radii, segs, header)
     xml = mjcf.build(model, project.file.name, radii, segs, header, mjcf.servo_gains(xml))
     ctx.write_text("robot.mjcf", xml)
@@ -619,5 +742,16 @@ def run(ctx: Ctx) -> None:
         blocking=True,
         value=len(ambiguities),
     )
-    ctx.numbers.update({"dof": model.ndof, "joint_types": {j.id: j.type for j in g_joints}, "ik_rms_m": round(validation["ik_residual_m"]["overall_rms"], 5),
+    replaced = {l: d for l, d in decisions.items() if d["replaced"]}
+    ctx.gate("type_stability", "Joint types unchanged under input noise", not changed, value=len(changed), threshold="0 joints", blocking=True,
+             detail=(f"{n_stab} perturbed runs; the rule gives another type for: {changed}" if changed
+                     else f"{n_stab} runs with inputs perturbed by the noise of the fused points; the rule gives the same type for every joint"))  # fmt: skip
+    worst_ratio = max([dev / max(sp, 1.0) for l in fits for dev, sp in zip(axis_dev[l], spread[l] or [0.0] * len(axis_dev[l]), strict=False)] or [0.0])  # fmt: skip
+    ctx.gate("axis_stability", "Axes under input noise stay within their reported spread", worst_ratio <= 3.0, value=round(worst_ratio, 2), threshold="<= 3 x spread",
+             detail="worst ratio of the axis movement over the perturbed runs to the bootstrap spread (floor 1 deg)")  # fmt: skip
+    ctx.numbers.update({"type_decisions": {subject.link(l).joint: {k: v for k, v in d.items()} for l, d in decisions.items()},
+                        "types_replacing_the_prior": sorted(subject.link(l).joint for l in replaced),
+                        "best_model_in_perturbed_runs": favour,
+                        "axis_movement_under_noise_deg": {subject.link(l).joint: [round(x, 2) for x in v] for l, v in axis_dev.items() if v},
+                        "dof": model.ndof, "joint_types": {j.id: j.type for j in g_joints}, "ik_rms_m": round(validation["ik_residual_m"]["overall_rms"], 5),
                         "ambiguities": len(ambiguities)})  # fmt: skip

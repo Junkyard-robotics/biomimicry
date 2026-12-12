@@ -44,9 +44,12 @@ DEFAULTS: dict[str, Any] = {
     },
     "motion": {
         "ik_residual_fraction": 0.05,
-        "slip_fraction": 0.05,
+        "slip_fraction": 0.03,
         "stance_speed_fraction": 0.25,
         "harmonics": 8,
+        "solver": "mink",  # "geometric" is the rule of the first release, kept as the baseline
+        "stance_cost": 100.0,
+        "posture_cost": 0.01,
     },
     "kinematics": {
         "harmonics": 6,
@@ -55,6 +58,9 @@ DEFAULTS: dict[str, Any] = {
         "margin_small": 6.0,
         "small_range_deg": 10.0,
         "bootstrap": 24,
+        "replace_share": 0.9,  # an alternative replaces the prior type when it wins this share of resamples
+        "replace_margin": 20.0,  # ... and beats the prior by this score in the median
+        "stability_runs": 20,  # perturbed reruns of the type decision
         "bootstrap_spread_deg": 12.0,
         "foot_path_fraction": 0.05,
         "replay_tolerance_m": 0.001,

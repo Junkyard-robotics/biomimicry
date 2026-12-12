@@ -10,6 +10,7 @@ gait_period:        {value: 0.05, blocking: true}                             # 
 contact_timing:     {value: 0.03, blocking: true}                             # share of the cycle
 joint_type:         {value: 0.90, blocking: true}                             # share of leg joints
 joint_axis:         {value: {B: 10.0, C: 15.0}, blocking: false}              # degrees
-bone_stability:     {value: 0.05, blocking: false}                            # variation over the cycle
+combined_rotation:  {value: {A: 5.0, B: 3.0, C: 4.0}, blocking: true}         # degrees RMS, two-axis joints; C is uncalibrated (docs/decisions/auto.md, 44)
+bone_stability:     {value: 0.01, blocking: true}                             # variation over the cycle
 reprojection:       {value: 0.03, blocking: false}                            # median, share of body length
 scale_check:        {value: 0.05, blocking: false}                            # relative

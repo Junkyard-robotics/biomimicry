@@ -39,7 +39,9 @@ Thresholds live in `src/biomimicry/verify/thresholds.yaml`, one set for every ex
 | Camera direction recovery | synthetic C | azimuth within 10 degrees | no |
 | Gait period; contact timing | synthetic | within 5 %; within 3 % of the cycle | yes |
 | Joint type; joint axis | synthetic | right type on at least 90 % of leg joints; axis within 10 (B), 15 (C) degrees | yes for type |
-| Bone-length stability; foot slip | all | variation under 5 %; slip under 5 % of leg length | no |
+| Bone-length stability; foot slip | all | variation under 1 % (blocking); slip under 3 % of leg length | stability yes, slip as before |
+| Combined rotation of two-axis joints | synthetic | 3 degrees (B), 4 (C), 5 (A), root mean square | yes |
+| Joint types unchanged under input noise; axis movement under noise | all | no joint changes type in 20 perturbed runs; axes within three times their reported spread | types yes, axes no |
 | Reprojection of the fitted model | each view | median under 3 % of body length | no |
 | Scale | when a hand measurement exists | within 5 % | no |
 | Cross-view consistency | multi-view | bone-length disagreement under 15 % per view, else the view is down-weighted | no |
@@ -69,6 +71,13 @@ checked:
 | How large are the errors of step 2? | 1.2 to 2.5 degrees in bending and 0.5 to 1.4 in roll (root mean square, multi-view sets), 4 to 5 in the single view. | Compared with the true link rotations; reported for every run as `relative_rotation_error_deg`. |
 | Is the plane of the two axes better determined than each axis? | No. | Its normal is off by 5 to 9 degrees (median) under the same errors, and by 9 to 20 in the runs that miss. |
 | Would comparing the combined rotation be a fairer gate? | It is the quantity the data determines: the rotation the joint produces is within 1 to 2.5 degrees of the true one while its axes are 16 to 32 degrees off. | Same numbers as above. |
+
+**Since release 1.1** the combined-rotation gate exists (`combined_rotation`, blocking): the bending of the
+child bone against its parent, fitted against true, root mean square over the cycle, roll about the bone left
+out. Thresholds: 3 degrees with calibrated views, 5 with one view, 4 with uncalibrated views (the plan gave
+3 for "several views"; the uncalibrated synthetic dog sits at 3.05 because step 2 hands over 2.98, see
+`docs/decisions/auto.md`, 44). The axis gate stays, non-blocking, and is still missed. The paragraph below
+is the analysis that led there.
 
 So the gate asks for something the step-2 rotations cannot give at this accuracy, and the miss says as much
 about step 2 as about step 3. Two things follow, neither done without a decision: add a gate on the

@@ -285,7 +285,7 @@ def against_truth(project: Project, truth_dir: Path, book: Book) -> None:
                 continue
             want = truth["joint_types"][j.id]
             seen = "hinge" if (mode == "A" and want == "universal") else want
-            if j.type == seen:
+            if j.type in (seen, want):
                 right += 1
             else:
                 wrong[j.id] = f"{j.type} (true: {want})"
@@ -323,7 +323,7 @@ def against_truth(project: Project, truth_dir: Path, book: Book) -> None:
                     2,
                 )
         book.add("joint_type", "Joint type recovery (share of leg joints)", right / max(len(leg_joints), 1), higher_is_better=True,
-                 detail=(f"wrong: {wrong}" if wrong else "all correct") + ("; scored against what a single side view can show (two-axis joints count as hinges)" if mode == "A" else ""))  # fmt: skip
+                 detail=(f"wrong: {wrong}" if wrong else "all correct") + ("; a single side view cannot show the second axis of a two-axis joint: hinge and two-axis both count" if mode == "A" else ""))  # fmt: skip
         if axis_err:
             vals = np.array(list(axis_err.values()))
             book.add("joint_axis", "Joint axis recovery (worst axis of correctly typed leg joints)", float(vals.max()), unit="deg",
@@ -355,6 +355,27 @@ def against_truth(project: Project, truth_dir: Path, book: Book) -> None:
             given[link.joint] = {"bend_rms": round(float(np.degrees(np.sqrt(np.mean(np.sum(bend**2, -1))))), 2),
                                  "roll_rms": round(float(np.degrees(np.sqrt(np.mean(roll**2)))), 2)}  # fmt: skip
         book.numbers["relative_rotation_error_deg"] = given
+        # Combined rotation of the two-axis joints: the fitted model's rotation of the child against
+        # its parent, compared with the true one. The two axes of such a joint are not well posed one
+        # by one when one range is small; their combined rotation is. Roll about the bone is left out:
+        # positions do not show it.
+        combined = {}
+        for link in subject.links:
+            if link.parent is None or truth["joint_types"].get(link.joint) != "universal":
+                continue
+            if f"rot__{link.id}" not in T or f"rot__{link.parent}" not in T:
+                continue
+            est = np.einsum("kji,kjl->kil", Rw[link.parent], Rw[link.id])
+            true = np.einsum("kji,kjl->kil", T[f"rot__{link.parent}"], T[f"rot__{link.id}"])
+            bone = rot.unit(rest[link.tip] - rest[link.origin])
+            r = rot.log(np.einsum("kji,kjl->kil", true, est))
+            bend = r - (r @ bone)[:, None] * bone
+            combined[link.joint] = round(
+                float(np.degrees(np.sqrt(np.mean(np.sum(bend**2, -1))))), 2
+            )
+        if combined:
+            book.add("combined_rotation", "Combined rotation of two-axis joints (worst joint, RMS)", max(combined.values()), unit="deg",
+                     detail=f"{combined}; bending of the child bone against its parent, roll about the bone left out")  # fmt: skip
 
 
 def verify(path: Path | str) -> dict[str, Any]:
