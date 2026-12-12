@@ -1,0 +1,124 @@
+diff --git a/inference/video2pose2rot.py b/inference/video2pose2rot.py
+index 0cacc3b..5160ac1 100644
+--- a/inference/video2pose2rot.py
++++ b/inference/video2pose2rot.py
+@@ -102,6 +102,19 @@ def find_all_videos(video_roots):
+ 
+ MAX_JOINTS=150
+ 
++def resolve_device(cfg):
++    """mac port: honour runtime.device (cuda | mps | cpu) instead of 'cuda or cpu'."""
++    name = str(cfg["runtime"].get("device", "cuda"))
++    if name.startswith("cuda") and not torch.cuda.is_available():
++        name = "cpu"
++    if name == "mps" and not torch.backends.mps.is_available():
++        name = "cpu"
++    return torch.device(name)
++
++def resolve_dtype_name(cfg, device):
++    """mac port: DINOv2 precision; float16 only by default on CUDA."""
++    return str(cfg["runtime"].get("dtype", "float16" if device.type == "cuda" else "float32"))
++
+ bvh_reader = BVHReader(
+     max_num_joints=MAX_JOINTS,
+     crop_size=600,
+@@ -177,9 +190,7 @@ def build_inference_batch(
+     ref_seq = cfg["data"]["retarget"]["ref_seq"]
+     ref_idx = cfg["data"]["retarget"]["ref_idx"]
+ 
+-    device = torch.device(
+-        cfg["runtime"]["device"] if torch.cuda.is_available() else "cpu"
+-    )
++    device = resolve_device(cfg)
+ 
+     pose_path = os.path.join(base_dir, "bvh_pose", f"{ref_seq}.npz")
+     train_path = os.path.join(base_dir, "npz_train_image_only", f"{ref_seq}.npz")
+@@ -451,7 +462,8 @@ def inference(cfg, device, attention_design, model, pipe, rmbg_net, seq_name, im
+     batch = build_inference_batch(
+         cfg=cfg,
+         image_embed_np=extract_and_compare_image_features_with_rmbg(
+-            image_folder=image_folder, rmbg_net=rmbg_net, pipe=pipe
++            image_folder=image_folder, rmbg_net=rmbg_net, pipe=pipe,
++            device=device, dtype=resolve_dtype_name(cfg, device),
+         ),
+     )
+     # 沙盒:noT5 ckpt 训练时 joint_t5embed 被置零(--ablate_no_t5),推理必须同样置零才匹配
+@@ -741,7 +753,7 @@ def video2pose2rot(cfg):
+     set_seed(cfg["runtime"]["seed"])
+ 
+     device_str = cfg["runtime"]["device"]
+-    device = torch.device(device_str if torch.cuda.is_available() else "cpu")
++    device = resolve_device(cfg)
+     logger.info(f"Using device: {device}")
+ 
+     # === Build preprocessing models ===
+@@ -750,7 +762,7 @@ def video2pose2rot(cfg):
+     ).to(device).eval()
+ 
+     # 沙盒:用独立 DINOv2 替身,绕开缺失的 TripoSG_temporal 几何权重(v2p2r 只需 DINO 特征)
+-    pipe = DinoPipe(device)
++    pipe = DinoPipe(device, dtype=getattr(torch, resolve_dtype_name(cfg, device)))
+ 
+     # === Build prediction model ===
+     model = instantiate_from_config(cfg["model"])
+@@ -761,7 +773,7 @@ def video2pose2rot(cfg):
+         cfg["experiment"]["exp"],
+         cfg["weights"].get("ckpt_name", "video2pose2rot_ckpt_best.pt"),
+     )
+-    ckpt = torch.load(ckpt_path, map_location=device)
++    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+     # 沙盒:兼容不同存 key(release=model_state,lab=model),并剥 module. 前缀
+     _sd = None
+     for _k in ("model_state", "model", "model_state_dict", "state_dict"):
+diff --git a/preprocess/image_process.py b/preprocess/image_process.py
+index 70fa54f..fb6a3f9 100644
+--- a/preprocess/image_process.py
++++ b/preprocess/image_process.py
+@@ -57,6 +57,8 @@ def load_image(img_path, bg_color=None, rmbg_net=None, padding_ratio=0.1):
+ 
+     rgb_image = None
+     alpha = None
++    # mac port: follow the device of the matting net instead of hard-coded CUDA
++    _dev = next(rmbg_net.parameters()).device if rmbg_net is not None else torch.device("cpu")
+ 
+     if num_channels == 1:  
+         rgb_image = cv2.cvtColor(img, cv2.COLOR_GRAY2RGB)
+@@ -69,17 +71,17 @@ def load_image(img_path, bg_color=None, rmbg_net=None, padding_ratio=0.1):
+         if not is_valid_alpha(alpha):
+             alpha = None
+         else:
+-            alpha_gpu = torch.from_numpy(alpha).unsqueeze(0).cuda().float() / 255.
++            alpha_gpu = torch.from_numpy(alpha).unsqueeze(0).to(_dev).float() / 255.
+     else:
+         return f"invalid image: channels {num_channels}"
+     
+-    rgb_image_gpu = torch.from_numpy(rgb_image).cuda().float().permute(2, 0, 1) / 255.
++    rgb_image_gpu = torch.from_numpy(rgb_image).to(_dev).float().permute(2, 0, 1) / 255.
+     if alpha is None:
+         resize_transform = transforms.Resize((384, 384), antialias=True)
+         rgb_image_resized = resize_transform(rgb_image_gpu)
+         normalize_image = rgb_image_resized * 2 - 1
+ 
+-        mean_color = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1).cuda()
++        mean_color = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1).to(_dev)
+         resize_transform = transforms.Resize((1024, 1024), antialias=True)
+         rgb_image_resized = resize_transform(rgb_image_gpu)
+         max_value = rgb_image_resized.flatten().max()
+@@ -106,7 +108,7 @@ def load_image(img_path, bg_color=None, rmbg_net=None, padding_ratio=0.1):
+         cleaned_alpha = remove_small_objects(labeled_alpha, min_size=200)
+         cleaned_alpha = (cleaned_alpha > 0).astype(np.uint8)
+         alpha = cleaned_alpha * 255
+-        alpha_gpu = torch.from_numpy(cleaned_alpha).cuda().float().unsqueeze(0)
++        alpha_gpu = torch.from_numpy(cleaned_alpha).to(_dev).float().unsqueeze(0)
+         x, y, w, h = find_bounding_box(alpha)
+ 
+     # If alpha is provided, the bounds of all foreground are used
+@@ -126,7 +128,7 @@ def load_image(img_path, bg_color=None, rmbg_net=None, padding_ratio=0.1):
+         raise ValueError(f"input image too small")
+     
+     bg_gray = bg_color[0]
+-    bg_color = torch.from_numpy(bg_color).float().cuda().repeat(alpha_gpu.shape[1], alpha_gpu.shape[2], 1).permute(2, 0, 1)
++    bg_color = torch.from_numpy(bg_color).float().to(_dev).repeat(alpha_gpu.shape[1], alpha_gpu.shape[2], 1).permute(2, 0, 1)
+     rgb_image_gpu = rgb_image_gpu * alpha_gpu + bg_color * (1 - alpha_gpu)
+     padding_size = [0] * 6
+     if w > h:

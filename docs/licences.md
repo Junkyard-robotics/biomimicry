@@ -45,6 +45,7 @@ mujoco 4.1, pin 4.1, mink 1.4, playwright 1.66, pytest 9.2, ruff 0.17, jsonschem
 |---|---|---|
 | DeepLabCut 3 (code) | runs the keypoint detector in a separate interpreter | LGPL-3.0; not imported by this package, not a dependency |
 | SuperAnimal-Quadruped weights | 2D keypoints on real video | research use only; downloaded by the user, never committed; every report that used them says so |
+| MoCapAnything V2 (code and weights, MIT) with DINOv2 large (Apache-2.0) and RMBG-1.4 (non-commercial) | candidate backbone in the benchmark only, in a separate interpreter | downloaded by the user, never committed; the matting network makes every run research-only; its reference skeletons are not redistributable |
 
 The synthetic examples do not use the detector: their keypoints are projections of the known answer.
 See `docs/rights_register.md` for the plan to replace research-only components.
