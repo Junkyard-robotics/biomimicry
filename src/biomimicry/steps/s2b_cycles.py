@@ -133,7 +133,7 @@ def run(ctx: Ctx) -> None:
         })  # fmt: skip
 
     few = {v: round(n, 2) for v, n in counts.items() if n < float(p["min_cycles"])}
-    ctx.gate("cycles_per_view", "At least 3 full cycles per view", not few, value=round(min(counts.values()), 2),
+    ctx.gate("cycles_per_view", f"At least {p['min_cycles']} full cycles per view", not few, value=round(min(counts.values()), 2),
              threshold=f">= {p['min_cycles']}", unit="cycles", detail=f"fewer in {few}" if few else None,
              blocking=min(counts.values()) < 1)  # fewer than asked is reported and goes on; none stops  # fmt: skip
     if capture.mode == "B" and len(periods) > 1:

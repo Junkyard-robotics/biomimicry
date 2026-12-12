@@ -137,3 +137,45 @@ def test_animated_glb_plays_the_fitted_cycle(project_a):
             assert np.all(
                 np.sum(values[1:] * values[:-1], axis=1) > 0
             )  # no sign jump between samples
+
+
+def test_hand_measured_link_lengths_are_fixed_and_set_the_scale(tmp_path):
+    """A measured limb length replaces the estimate, sets the scale, and other dimensions are compared."""
+    import warnings
+
+    from tests_support import EXAMPLES
+
+    from biomimicry import api
+    from biomimicry.project import io
+
+    project = tmp_path / "measured"
+    api.init(project, media=EXAMPLES / "synth_dog", capture_set="a", force=True)
+    req = io.read_yaml(project / "requirements.yaml")
+    hand = {"value": None, "unit": "m", "provenance": "measured", "confidence": 0.9}
+    req["known_dimensions"] = {
+        "upper_arm_length_m": {**hand, "value": 0.2},
+        "forearm_length_m": {**hand, "value": 0.25},
+        "shoulder_height_m": {**hand, "value": 0.6},
+    }
+    io.write_yaml(project / "requirements.yaml", req)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        api.run(project, until="s1", past_gates=True)
+    sk = io.read_json(project / "skeleton.json")
+    links = {l["id"]: l["length_m"] for l in sk["links"] if l["length_m"]}
+    for side in "lr":
+        assert links[f"upper_arm_{side}"]["value"] == 0.2
+        assert links[f"upper_arm_{side}"]["provenance"] == "measured"
+        assert links[f"forearm_{side}"]["value"] == 0.25
+    assert links["thigh_l"]["provenance"] != "measured"  # not given: stays an estimate
+    assert sk["scale"]["provenance"] == "measured" and "hand-measured" in sk["scale_source"]
+    numbers = next(s for s in io.read_json(project / "report.json")["steps"] if s["step"] == "s1")[
+        "numbers"
+    ]
+    assert set(numbers["measured_links"]) == {
+        "upper_arm_l",
+        "upper_arm_r",
+        "forearm_l",
+        "forearm_r",
+    }
+    assert numbers["measured_dimensions_compared"]["shoulder_height"]["measured_m"] == 0.6

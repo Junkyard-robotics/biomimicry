@@ -54,6 +54,7 @@ class Subject:
     clips: dict[str, Any] = field(default_factory=dict)
     shell_kit: dict[str, Any] = field(default_factory=dict)
     benchmark: dict[str, Any] = field(default_factory=dict)
+    link_dimensions: dict[str, str] = field(default_factory=dict)  # link id -> hand-measured length
     clips_shoulder_height_fraction: float = 1.0
 
     # -- structure ---------------------------------------------------------------------
@@ -206,6 +207,7 @@ def load_subject(subject_class: str) -> Subject:
         clips=(d.get("clips") or {}).get("thresholds", {}),
         shell_kit=d.get("shell_kit") or {},
         benchmark=d.get("benchmark") or {},
+        link_dimensions=d.get("link_dimensions") or {},
         clips_shoulder_height_fraction=(d.get("clips") or {}).get("shoulder_height_fraction", 1.0),
     )
 

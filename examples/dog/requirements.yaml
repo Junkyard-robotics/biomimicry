@@ -1,13 +1,21 @@
 schema_version: '1.0'
 intended_function: Walk like the filmed dog, at the size of the dog.
 motion_intent: steady walk on flat ground
-target_scale: {}
-# Hand measurements go here with provenance "measured"; they set the scale and are compared with the estimate.
-#   shoulder_height_m: {value: 0.48, provenance: measured, confidence: 0.95, note: tape, standing}
-known_dimensions: {}
-mass_kg: null
+target_scale:
+  shoulder_height_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.9, note: the size of the dog}
+# Hand measurements, provenance "measured". The shoulder height sets the scale; the four limb lengths
+# replace the estimated lengths of those links and the ratios used to place the shoulder and hip; the
+# body length is compared with the estimate.
+known_dimensions:
+  shoulder_height_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.9, note: "by hand, standing"}
+  upper_arm_length_m: {value: 0.19, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+  forearm_length_m: {value: 0.24, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+  thigh_length_m: {value: 0.21, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+  shank_length_m: {value: 0.18, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+  body_length_m: {value: 0.58, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+mass_kg: {value: 20.0, unit: kg, provenance: measured, confidence: 0.9, note: owner's figure}
 assumptions: []
-unknowns: [mass, joint torque, joint limits, shoulder height, body length]
+unknowns: [joint torque, joint limits]
 media_rights:
   owner: Junkyard Robotics (filmed by the repository owner)
   licence: CC-BY-4.0

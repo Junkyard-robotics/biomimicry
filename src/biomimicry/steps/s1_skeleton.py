@@ -136,6 +136,47 @@ def run(ctx: Ctx) -> None:
         ctx.notes.append(
             "no known dimension: the absolute size is the template default and is tagged synthetic"
         )
+    # -- hand-measured link lengths replace the estimates and set the scale --------------------
+    # The estimated lengths of the same links say how large the reconstruction is: the median of
+    # measured over estimated is the scale that makes the motion data and the measured skeleton
+    # agree. Any other measured dimension (a height, the body length) is then compared, not used.
+    measured_links: dict[str, float] = {}
+    for link_id, key in template.link_dimensions.items():
+        d = req.known_dimensions.get(f"{key}_m")
+        if link_id in lengths and d is not None and d.provenance == "measured" and d.value:
+            measured_links[link_id] = float(d.value)
+    if unit == "m":  # calibrated capture: lengths come from the cameras; measurements are compared
+        measured_links = {}
+    if measured_links:
+        estimated_units = {l: lengths[l] for l in measured_links}
+        scale = float(np.median([v / estimated_units[l] for l, v in measured_links.items()]))
+        scale_prov, scale_conf = Provenance.measured, 0.8
+        source = f"hand-measured lengths of {len(measured_links)} links (measured)"
+        chosen = None
+        estimated_m = {l: estimated_units[l] * scale for l in measured_links}
+        for link_id, value in measured_links.items():
+            lengths[link_id] = value / scale
+            spreads[link_id] = 0.0
+            confs[link_id] = float(
+                req.known_dimensions[f"{template.link_dimensions[link_id]}_m"].confidence or 0.9
+            )
+        rest_units = rest_pose(subject, template, root_shape, lengths)
+        ctx.numbers["measured_links"] = {
+            l: {"measured_m": round(v, 4), "estimated_m": round(estimated_m[l], 4)}
+            for l, v in measured_links.items()
+        }
+        ctx.notes.append(
+            "link lengths taken from hand measurements: " + ", ".join(sorted(measured_links))
+        )
+    # every other measured dimension is compared with the estimate, never used silently
+    compared = {}
+    for k, d in known.items():
+        if k != chosen and d.provenance == "measured":
+            est = dimension(rest_units, template.dimensions[k], subject.end_effectors)
+            if est:
+                compared[k] = {"measured_m": float(d.value), "estimated_m": round(est * scale, 4)}
+    if compared:
+        ctx.numbers["measured_dimensions_compared"] = compared
     rest_m = {k: v * scale for k, v in rest_units.items()}
     L_ref = subject.reference_length(rest_m)
     len_prov = weakest(derived(data_prov) if unit != "m" else data_prov, scale_prov)
@@ -217,7 +258,9 @@ def run(ctx: Ctx) -> None:
         links.append(SkeletonLink(
             id=link.id, parent=link.parent, origin=link.origin, tip=link.tip, points=list(link.points), joint=link.joint,
             expected_type=link.expected, merged_from=list(link.merged_from),
-            length_m=q(lengths[link.id] * scale, "m", len_prov, confs[link.id], inputs=views, spread=spreads[link.id] * scale) if has_len else None,
+            length_m=(q(measured_links[link.id], "m", Provenance.measured, confs[link.id], note="hand measurement")
+                      if link.id in measured_links
+                      else q(lengths[link.id] * scale, "m", len_prov, confs[link.id], inputs=views, spread=spreads[link.id] * scale)) if has_len else None,
             radius_m=radii[link.id],
         ))  # fmt: skip
     symmetry, worst = [], 0.0
