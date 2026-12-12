@@ -29,8 +29,8 @@ any commercial switch.
 | DeepLabCut 3, SuperAnimal-Quadruped | LGPL-3.0 | Research-only | Not reviewed | Used behind an adapter, flagged; independent evidence for contacts and reprojection, and the baseline | Own keypoint model trained on data we may use |
 | MoCapAnything V2 | MIT | MIT (as stated by the authors) | Truebones Zoo (bought by the authors, under its own terms, no redistribution) and an object set | Candidate backbone behind an adapter, in its own interpreter | Confirm with the authors that weights trained on Truebones data may be used commercially |
 | Reference skeletons shipped with the MoCapAnything demo data | - | - | Derived from Truebones Zoo, under its terms | Used locally as the reference input; never copied here | Own reference rig, or a licence |
-| RMBG-1.4 (background removal inside MoCapAnything) | Under BRIA's terms | Non-commercial | - | Used only if the backbone needs it, flagged | Replace with a permissive segmenter |
-| DINOv2 features (inside MoCapAnything) | To be confirmed in the study session | To be confirmed | - | Used with the backbone | - |
+| RMBG-1.4 (background removal inside MoCapAnything) | Under BRIA's terms | Non-commercial | - | Used by the backbone on every frame, so every run of the backbone is flagged research-only | Replace with a permissive segmenter (the backbone accepts any mask) |
+| DINOv2 large (image features inside MoCapAnything) | Apache-2.0 | Apache-2.0 | Not reviewed | Used with the backbone, downloaded by the user | None expected |
 | mink, MuJoCo, OpenCV, SciPy, NumPy, Pinocchio | Permissive (see `docs/licences.md`) | - | - | Used | None expected |
 | Teardown | MIT | - | - | Conventions reused with attribution | None expected |
 | MV-SyDog, 3DDogs | - | - | Non-commercial research, no redistribution, acknowledgement | Private scoring only; aggregate scores published | Remove from the workflow or obtain a licence; build an own benchmark from own footage |

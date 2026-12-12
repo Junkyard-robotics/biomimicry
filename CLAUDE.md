@@ -48,6 +48,7 @@ src/biomimicry/
   viewer/      single-file showcase, checks, contact sheet, film
   compat/      shims for Junkyard modules (empty)
   datasets/    restricted benchmark sets: terms, fetch to a folder outside the repository, leak check
+  bench/       bake-off of motion backbones against reference motion (scores only; see docs/bakeoff.md)
   api.py cli.py e2e.py privacy.py
 ```
 
@@ -60,6 +61,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run jy-bio schemas [--check]
 uv run jy-bio privacy-check
 uv run jy-bio data leak-check   # no file of a restricted set, or made from one, in this repository
+uv run jy-bio bench run --sets synthetic   # score the backbone candidates (needs the detector and the backbone installed)
 make e2e            # every example, steps 0-3, report, showcase
 make e2e-check      # the same with the headless viewer checks
 make site           # the folder published on GitHub Pages

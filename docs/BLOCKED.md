@@ -75,3 +75,19 @@ on Apple's Accelerate rounded differently from one process to the next: identica
 1e-14 apart). The joint fit and the model's inverse kinematics now use `fit/lm.py`, a small
 Levenberg-Marquardt whose sums are exactly rounded. Twenty fresh runs over the three capture modes gave
 identical bytes, and the invariant test asks for byte identity on every file again, with no tolerance.
+
+## 5. Backbone choice after the bake-off (a decision for a person)
+
+**State.** `docs/bakeoff.md`: no candidate meets the rule set before scoring. MoCapAnything with fixed bone
+lengths (candidate C) is 29.4 % better than the current method on real dogs, against a bar of 30 %, on six
+clips; it is better on every one of them. The pipeline stays on the current method with hand-measured link
+lengths, as the rule says.
+
+**What is needed.** One of:
+
+- keep the current method (nothing to do);
+- adopt C for single-view captures, accepting a model whose matting network is non-commercial and whose
+  reference skeleton cannot be redistributed;
+- score the rest of the 3DDogs archive first (87 % of it was not read; several hours of download) and apply the rule
+  again.
+

@@ -320,6 +320,42 @@ def data_fetch(name: Annotated[str, typer.Argument(help="mvsydog | 3ddogs")],
     _finish(r, as_json, lambda r: typer.echo(f"{r['set']}: {r.get('files', 0)} files kept in {r.get('folder', '-')}"))  # fmt: skip
 
 
+bench_app = typer.Typer(
+    help="Bake-off of motion backbones against reference motion.", no_args_is_help=True
+)
+app.add_typer(bench_app, name="bench")
+
+
+@bench_app.command("run")
+def bench_run(
+    sets: str = typer.Option("synthetic,mvsydog,3ddogs", help="Comma-separated sets."),
+    limit: int = typer.Option(
+        0, help="Most clips per restricted set; 0 for all that are on this machine."
+    ),
+    examples: str = typer.Option("examples", help="Folder of examples (for the synthetic clips)."),
+    out: str = typer.Option("", help="Write the aggregate scores to this JSON file."),
+    refresh: bool = typer.Option(
+        False, help="Score again from the cached detector and backbone outputs."
+    ),
+) -> None:
+    """Run candidates A, B and C on every clip and print aggregate scores (nothing per clip leaves the data root)."""
+    import json as _json
+
+    from biomimicry.bench import run as bench
+
+    result = bench.run(
+        [s.strip() for s in sets.split(",") if s.strip()],
+        Path(examples),
+        limit or None,
+        typer.echo,
+        refresh,
+    )
+    text = _json.dumps(result, indent=1)
+    typer.echo(text)
+    if out:
+        Path(out).write_text(text + "\n")
+
+
 @data_app.command("leak-check")
 def data_leak_check(root: Path = Path("."), update: Annotated[bool, typer.Option("--update", help="First add the hashes of the local restricted files to the committed list.")] = False,
                     as_json: Json = False) -> None:  # fmt: skip
