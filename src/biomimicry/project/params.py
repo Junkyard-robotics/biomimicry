@@ -66,7 +66,12 @@ DEFAULTS: dict[str, Any] = {
         "replay_tolerance_m": 0.001,
         "alternatives": {},
     },
-    "shell": {"offset_fraction": 0.18, "seam_gap_fraction": 0.012, "clearance_samples": 16},
+    "shell": {
+        "offset_fraction": 0.18,
+        "seam_gap_fraction": 0.012,
+        "clearance_fraction": 0.004,
+        "interpenetration_blocking": False,
+    },
 }
 
 

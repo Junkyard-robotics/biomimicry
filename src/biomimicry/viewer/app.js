@@ -409,7 +409,7 @@
       if (cover) {
         h += `<h3>Cover <span class="tag concept">concept</span></h3><dl><dt>Id</dt><dd>${cover.id}</dd><dt>Kind</dt><dd>${cover.kind.replace('_', ' ')} ${badge(cover.provenance)}</dd><dt>Bound to link</dt><dd>${cover.link}</dd>`;
         const cv = `shell.json#covers.${SH.covers.indexOf(cover)}.trimmed_m`;
-        if (cover.kind !== 'joint_cap') h += `<dt>Cut back at the joints</dt><dd>${num(cover.trimmed_m[0], 0, '', cv + '.0', 1000)} / ${num(cover.trimmed_m[1], 0, 'mm', cv + '.1', 1000)}</dd>`;
+        if (cover.stage === 1 && cover.kind !== 'trunk') h += `<dt>Cut back at the joints</dt><dd>${num(cover.trimmed_m[0], 0, '', cv + '.0', 1000)} / ${num(cover.trimmed_m[1], 0, 'mm', cv + '.1', 1000)}</dd>`;
         h += `</dl><div class="note">Concept cover: it carries no mass and has no collision role. It is not part of the kinematic model.</div>`;
         if (cover.overlaps.length) h += `<div class="amb"><b>overlaps</b> over the fitted motion with: ${cover.overlaps.join(', ')}</div>`;
       }
