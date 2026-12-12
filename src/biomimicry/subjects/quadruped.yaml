@@ -16,6 +16,15 @@ dimensions:            # named dimensions a person can give by hand, as point se
   hip_height: {height_of: [hip_l, hip_r]}
   elbow_height: {height_of: [elbow_l, elbow_r]}
   knee_height: {height_of: [knee_l, knee_r]}
+link_dimensions:       # links whose length a person can give by hand (key in requirements.yaml, without _m)
+  upper_arm_l: upper_arm_length
+  upper_arm_r: upper_arm_length
+  forearm_l: forearm_length
+  forearm_r: forearm_length
+  thigh_l: thigh_length
+  thigh_r: thigh_length
+  shank_l: shank_length
+  shank_r: shank_length
 default_scale_m: 0.5   # body length used when nothing else sets the scale (tagged synthetic)
 rest:
   shoulder_l: [0.50, 0.13, -0.05]

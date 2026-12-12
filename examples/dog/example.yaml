@@ -1,6 +1,6 @@
 schema_version: '1.0'
 name: dog
-title: Dog walking (first real example)
+title: Dog walking (flagship, filmed)
 description: 'A dog filmed walking past a hand-held phone, left side to the camera: three short passes of the same
   walk, pooled.'
 subject_class: quadruped
@@ -40,4 +40,9 @@ clip_reviews:
       - 155
       - 190
       note: Short portrait excerpt with a forward profile and clear footfalls.
+params:               # the flagship holds itself to stricter gates: six pooled cycles, no shell part touching
+  cycle:
+    min_cycles: 6
+  shell:
+    interpenetration_blocking: true
 status: ready

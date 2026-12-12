@@ -76,7 +76,7 @@ def init(path: Path | str, subject: str = "quadruped", media: Path | str | None 
     io.write_yaml(root / "project.yaml", {
         "schema_version": SCHEMA_VERSION, "name": example.get("name", root.name) + (f"-{capture_set}" if capture_set and example else ""),
         "subject_class": subj.id, "template_id": subj.template_id, "capture_mode": mode, "capture_set": capture_set,
-        "example_status": status, "media_dir": media_rel, "detector": example.get("detector", "auto"), "seed": 0, "params": {},
+        "example_status": status, "media_dir": media_rel, "detector": example.get("detector", "auto"), "seed": 0, "params": example.get("params") or {},
     })  # fmt: skip
     io.write_yaml(root / "requirements.yaml", requirements)
     io.write_yaml(

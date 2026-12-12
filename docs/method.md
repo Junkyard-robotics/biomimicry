@@ -95,8 +95,12 @@ as not observable.
 
 ## 6. Step 1: skeleton and body
 
-Bone lengths are medians over the cycle. Scale comes, in order of preference, from a calibration, from a
-known dimension in the requirements, or from the template default (which is then tagged `synthetic`).
+Bone lengths are medians over the cycle. Scale comes, in order of preference, from a calibration, from
+hand-measured link lengths, from another known dimension in the requirements, or from the template default
+(which is then tagged `synthetic`). A link whose length was measured by hand takes that length, tagged
+`measured`; the scale is then the median of measured over estimated length across those links, so that the
+motion data and the skeleton agree, and any other measured dimension is compared with the estimate in the
+report instead of being used.
 Segment radii are estimated from the silhouette width across each bone in the videos, with the template as
 fallback and the opposite side as a second source. `body.glb` holds one lofted segment per link.
 

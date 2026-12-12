@@ -24,9 +24,10 @@ candidate pass and reports why each was kept or rejected. A pass goes into `publ
 it has been looked at. Longer passes (three gait cycles in frame) and the other side are what the example
 needs most; see `docs/BLOCKED.md`.
 
-Hand measurements go in `../requirements.yaml` under `known_dimensions` with provenance `measured`:
-`shoulder_height_m` sets the scale; `upper_arm_length_m`, `forearm_length_m`, `thigh_length_m` and
-`shank_length_m` replace the template ratios used to place the shoulder and hip.
+Hand measurements are in `../requirements.yaml` under `known_dimensions` with provenance `measured`:
+`upper_arm_length_m`, `forearm_length_m`, `thigh_length_m` and `shank_length_m` fix the lengths of those
+links, set the scale of the skeleton and replace the template ratios used to place the shoulder and hip;
+`shoulder_height_m` and `body_length_m` are compared with the estimate in the report of the skeleton step.
 
 ```sh
 uv run jy-bio init build/projects/dog --media examples/dog
