@@ -8,48 +8,57 @@
 </head>
 <body>
 <div id="app">
-  <header id="top">
+  <main id="stage"><canvas id="gl"></canvas>
+    <div id="title"><b id="t-name"></b><span id="t-sub"></span></div>
+    <div id="caption"></div>
+    <div id="split-labels"><span></span><span></span></div>
+  </main>
+  <header id="top" class="panel">
     <div class="brand"><span class="logo">JY</span><span><b id="p-name"></b><small id="p-sub"></small></span></div>
-    <div id="status-line"></div>
     <div class="top-actions">
+      <div id="views"><span>VIEW</span></div><i class="gap"></i>
       <button id="btn-tour" title="Play the guided tour">Guided tour</button>
+      <button id="btn-theme" title="Light or dark theme">Dark</button>
       <button id="btn-report" title="Gates and explanations">Report</button>
     </div>
   </header>
+  <button id="tour-chip" title="Stop the tour and take over"><i></i><span>auto tour · click to take over</span></button>
   <aside id="left">
-    <section>
+    <section class="panel">
       <h3>Stage</h3>
       <div id="stages" class="seg"></div>
       <label class="row"><input type="checkbox" id="compare"> compare with <select id="compare-stage"></select></label>
     </section>
-    <section>
-      <h3>Layers</h3>
-      <div id="layers"></div>
-    </section>
-    <section>
+    <section class="panel">
       <h3>Robot shell <span class="tag concept">concept</span></h3>
       <div id="shell-modes" class="seg"></div>
       <label class="row">explode <input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
+      <div class="stages-note" id="explode-stage"></div>
       <label class="row"><input type="checkbox" id="isolate"> isolate selected</label>
-      <label class="row"><input type="checkbox" id="overlaps" checked> highlight overlaps</label>
+      <label class="row"><input type="checkbox" id="overlaps" checked> highlight parts that touch</label>
     </section>
-    <section>
-      <h3>Provenance</h3>
+    <section class="panel grow">
+      <h3>Parts <button id="parts-all" class="mini">show all</button></h3>
+      <div id="parts"></div>
+    </section>
+    <details class="panel">
+      <summary><h3>Layers</h3></summary>
+      <div id="layers"></div>
+    </details>
+    <details class="panel">
+      <summary><h3>Provenance</h3></summary>
       <div id="legend"></div>
-    </section>
+    </details>
   </aside>
-  <main id="stage"><canvas id="gl"></canvas>
-    <div id="hud"><div id="scalebar"><i></i><span></span></div><div id="target"></div></div>
-    <div id="caption"></div>
-    <button id="tour-chip" title="Stop the tour and take over">guided tour · click to take over</button>
-    <div id="keys">space play / pause · 1 2 3 stage · o h g e shell on / hidden / ghost / exploded</div>
-    <div id="split-labels"><span></span><span></span></div>
-  </main>
   <aside id="right">
-    <section id="summary"></section>
-    <section id="selection"><h3>Selection</h3><select id="pick" aria-label="Select a part by id"></select><div id="locks"></div><div id="sel-body"></div></section>
+    <section class="panel" id="status"><h3>Status</h3><div id="status-line"></div><div id="status-body"></div></section>
+    <section class="panel" id="gait"></section>
+    <section class="panel" id="model"></section>
+    <section class="panel" id="selection"><h3>Joints and parts</h3><select id="pick" aria-label="Select a part by id"></select><div id="locks"></div><div id="sel-body"></div></section>
+    <section class="panel" id="evidence"></section>
+    <section class="panel" id="summary"></section>
   </aside>
-  <footer id="bottom">
+  <footer id="bottom" class="panel">
     <div id="transport">
       <button id="play" aria-label="Play or pause">❚❚</button>
       <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25" selected>0.25×</option><option value="0.1">0.1×</option></select>
@@ -58,6 +67,9 @@
     </div>
     <div id="tracks"><div id="videos"></div><div id="curves"><canvas id="curve"></canvas></div></div>
   </footer>
+  <div id="hud"><div id="scalebar"><i></i><span></span></div><div id="target"></div></div>
+  <div id="keys">space play / pause · 1 2 3 stage · o h g e shell on / hidden / ghost / exploded</div>
+  <div id="credit">Junkyard Biomimicry · page conventions after <b>Teardown</b> (MIT, elvarofficial and whaleyxbt) · three.js (MIT)</div>
 </div>
 <dialog id="report"><div class="dlg-head"><h2>Report</h2><button id="report-close">Close</button></div><div id="report-body"></div></dialog>
 <script>/*__THREE__*/</script>

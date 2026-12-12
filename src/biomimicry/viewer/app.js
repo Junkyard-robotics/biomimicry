@@ -113,15 +113,27 @@
   const canvas = $('#gl');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
-  scene.background = new T.Color(0x0e1013);
+  scene.background = new T.Color();
   const camera = new T.PerspectiveCamera(35, 1, 0.01, 100);
   camera.up.set(0, 0, 1);
-  scene.add(new T.HemisphereLight(0xffffff, 0x30343c, 1.15));
-  const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(1.2, 2.0, 3.0); scene.add(sun);
-  const fill = new T.DirectionalLight(0x88aaff, 0.5); fill.position.set(-2, -1.5, 1.0); scene.add(fill);
+  // soft studio light: a broad sky, one key light that throws the ground shadow, a cool fill
+  const hemi = new T.HemisphereLight(0xffffff, 0xcfcabd, 1.25); scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffffff, 1.7); sun.position.set(1.2 * Lref * 2, 2.0 * Lref * 2, 3.0 * Lref * 2); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.bias = -0.0004;
+  Object.assign(sun.shadow.camera, { left: -Lref * 2.4, right: Lref * 2.4, top: Lref * 2.4, bottom: -Lref * 2.4, near: 0.01, far: Lref * 14 });
+  scene.add(sun); scene.add(sun.target);
+  const fill = new T.DirectionalLight(0xbfd4ff, 0.45); fill.position.set(-2, -1.5, 1.0); scene.add(fill);
   const cell = Lref * 0.25;
-  const grid = new T.GridHelper(cell * 48, 48, 0x3a4150, 0x22262d); grid.rotation.x = Math.PI / 2; scene.add(grid);
+  const ground = new T.Mesh(new T.PlaneGeometry(cell * 48, cell * 48), new T.ShadowMaterial({ opacity: 0.2 })); ground.receiveShadow = true; scene.add(ground);
+  let grid = null;
+  // themes: the same page in light (default) and dark; a view state, nothing in the project depends on it
+  const THEMES = {
+    light: { bg: 0xeceae4, grid: [0xc4c0b4, 0xdcd9d0], edge: 0x7d8087, bone: 0x4a4f58, sky: 0xcfcabd, shadow: 0.2, well: '#1c1e2214', ink: '#1c1e22', mute: '#6d727b', zero: '#1c1e2233', stance: '#12845a' },
+    dark: { bg: 0x0e1013, grid: [0x3a4150, 0x22262d], edge: 0x20242b, bone: 0xd7dbe2, sky: 0x30343c, shadow: 0.45, well: '#ffffff14', ink: '#e8eaed', mute: '#8b93a1', zero: '#ffffff33', stance: '#34c98a' },
+  };
+  let TH = THEMES.light;
   const orbit = { target: new T.Vector3(0, 0, Lref * 0.42), az: 2.2, el: 0.22, dist: Lref * 3.9 };
   function placeCamera() {
     const c = Math.cos(orbit.el);
@@ -156,7 +168,7 @@
   const bodyMeshes = [], covers = {};
   if (D.glb.body) for (const n of parseGLB(D.glb.body)) {
     const mat = new T.MeshStandardMaterial({ color: 0x6f7b8c, roughness: 0.75, metalness: 0.0, transparent: true });
-    const mesh = new T.Mesh(n.geometry, mat); mesh.userData = { kind: 'link', id: n.extras.link };
+    const mesh = new T.Mesh(n.geometry, mat); mesh.castShadow = true; mesh.userData = { kind: 'link', id: n.extras.link };
     linkGroup[n.extras.link].add(mesh); bodyMeshes.push(mesh); pickable.push(mesh);
   }
   if (D.glb.shell && SH) {
@@ -164,15 +176,14 @@
     for (const n of parseGLB(D.glb.shell)) {
       const c = meta[n.name]; if (!c) continue;
       const mat = new T.MeshStandardMaterial({ color: new T.Color(n.color[0], n.color[1], n.color[2]), roughness: n.rough, metalness: n.metal, transparent: true });
-      const mesh = new T.Mesh(n.geometry, mat); mesh.userData = { kind: 'cover', id: c.id };
-      const edges = new T.LineSegments(new T.EdgesGeometry(n.geometry, 28), new T.LineBasicMaterial({ color: 0x20242b, transparent: true, opacity: 0.55 }));
+      const mesh = new T.Mesh(n.geometry, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData = { kind: 'cover', id: c.id };
+      const edges = new T.LineSegments(new T.EdgesGeometry(n.geometry, 28), new T.LineBasicMaterial({ color: 0x7d8087, transparent: true, opacity: 0.55 }));
       mesh.add(edges);
       linkGroup[c.link].add(mesh); pickable.push(mesh);
       covers[c.id] = { mesh, edges, cover: c, explode: V(c.explode), base: mat.color.clone(), rank: 0 };
     }
-    // staged explode: the covers with the longest explode vector in shell.json leave first
-    const lens = Object.values(covers).map((c) => c.explode.length()), far = Math.max(...lens), near = Math.min(...lens);
-    for (const c of Object.values(covers)) c.rank = far > near ? (far - c.explode.length()) / (far - near) : 0;
+    // staged explode: the covers leave first, then the housings (the stage each part carries in shell.json)
+    for (const c of Object.values(covers)) c.rank = c.cover.stage === 1 ? 0 : 1;
   }
   const STAGGER = 0.6;
   // skeleton: a ball per keypoint and a stick per bone
@@ -194,7 +205,7 @@
     mesh.position.copy(a).addScaledVector(d, 0.5); mesh.scale.set(r, Math.max(len, 1e-6), r);
     mesh.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / Math.max(len, 1e-9)));
   }
-  const boneMat = new T.MeshStandardMaterial({ color: 0xd7dbe2, roughness: 0.6 }), rigidMat = new T.MeshStandardMaterial({ color: ACCENT, roughness: 0.5 });
+  const boneMat = new T.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.6 }), rigidMat = new T.MeshStandardMaterial({ color: ACCENT, roughness: 0.5 });
   const pickedMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x777777 }), fadedMat = new T.MeshStandardMaterial({ color: 0xd7dbe2, roughness: 0.6, transparent: true, opacity: 0.15, depthWrite: false });
   for (const b of bones) { b.mesh = new T.Mesh(stickGeo, boneMat); skel.add(b.mesh); }
 
@@ -249,10 +260,20 @@
     }
   }
 
+  function applyTheme(name) {
+    TH = THEMES[name] || THEMES.light;
+    document.body.classList.toggle('dark', TH === THEMES.dark);
+    scene.background.setHex(TH.bg); hemi.groundColor.setHex(TH.sky); ground.material.opacity = TH.shadow;
+    if (grid) scene.remove(grid);
+    grid = new T.GridHelper(cell * 48, 48, TH.grid[0], TH.grid[1]); grid.rotation.x = Math.PI / 2; grid.position.z = 0.0005; scene.add(grid);
+    boneMat.color.setHex(TH.bone); fadedMat.color.setHex(TH.bone);
+    const b = $('#btn-theme'); if (b) b.textContent = TH === THEMES.dark ? 'Light' : 'Dark';
+  }
+
   // ---------- state ----------
   const S = { stage: hasKin ? 3 : hasMotion ? 2 : 1, compare: false, compareStage: 2, phase: 0, playing: true, speed: 0.25,
     layers: { videos: true, body: false, skeleton: true, kinematic: true, axes: true, ranges: true, paths: true, contacts: true, shell: true },
-    shell: 'on', explode: 0, isolate: false, overlaps: true, selected: null, caption: '', locks: {} };   // locks: coordinate id -> angle held in the view, degrees
+    shell: 'on', explode: 0, isolate: false, overlaps: true, selected: null, caption: '', locks: {}, theme: 'light' };   // locks: coordinate id -> angle held in the view, degrees
   // display-only easing of the shell: opacity and explode amount blend after a click and between tour beats
   const SHELL_OPACITY = { on: 1, ghost: 0.16, exploded: 1, hidden: 0 };
   const shown = { op: 1, ex: 0 };
@@ -284,11 +305,12 @@
       m.visible = L.body; const picked = m.userData.id === selLink && !selJoint, faded = iso && m.userData.id !== selLink;
       m.material.emissive.setHex(picked ? 0x553311 : 0x000000); m.material.opacity = faded ? 0.12 : 1; m.material.depthWrite = !faded;
     }
-    skel.visible = L.skeleton;
     // shell opacity and explode amount: the mode sets the target, a click or a tour beat eases towards it
     let op = tourOpacity != null ? tourOpacity : SHELL_OPACITY[S.shell], ex = S.shell === 'exploded' ? S.explode : 0;
     if (trans) { const e = ease(Math.min(1, (performance.now() - trans.t0) / TRANS_MS)); op = lerp(trans.op, op, e); ex = lerp(trans.ex, ex, e); }
     shown.op = op; shown.ex = ex;
+    skel.visible = L.skeleton || (L.shell && ex > 0.62);   // third stage of the explode: the skeleton inside
+    const planted = GAIT && stage >= 2 ? sampleAt(phase, K)[0] : -1;
     for (const c of Object.values(covers)) {
       const m = c.mesh, faded = iso && c.cover.link !== selLink, o = op * (faded ? 0.12 : 1);
       m.visible = L.shell && op > 0.004;
@@ -296,7 +318,8 @@
       m.material.opacity = o; m.material.depthWrite = o > 0.99; c.edges.material.opacity = (op < 0.99 ? 0.35 + 0.2 * op : 0.55) * (faded ? 0.2 : 1);
       const clash = S.overlaps && stage === 3 && c.cover.overlaps.length > 0;
       m.material.color.copy(c.base); m.material.emissive.setHex(c === selCover ? 0x553311 : sel && sel.kind === 'link' && c.cover.link === selLink ? 0x2e1c0a : 0x000000);
-      c.edges.material.color.setHex(clash ? ACCENT : 0x20242b); if (clash) { c.edges.material.opacity = faded ? 0.3 : 1; m.material.color.lerp(new T.Color(ACCENT), 0.22); }
+      if (c.cover.kind === 'foot_pad' && planted >= 0 && GAIT.contact[c.cover.effector] && GAIT.contact[c.cover.effector][planted] === 1) { m.material.color.setHex(ACCENT); m.material.emissive.setHex(0x8a3500); }
+      c.edges.material.color.setHex(clash ? ACCENT : TH.edge); if (clash) { c.edges.material.opacity = faded ? 0.3 : 1; m.material.color.lerp(new T.Color(ACCENT), 0.22); }
     }
     for (const jt of hasKin ? KG.joints : []) {
       const ring = lockRings[jt.id];
@@ -334,13 +357,18 @@
     placeCamera();
     renderer.setScissorTest(S.compare);
     if (S.compare && stageOK(S.compareStage)) {
-      camera.aspect = w / 2 / h; camera.updateProjectionMatrix();
+      camera.clearViewOffset(); camera.zoom = 0.62; camera.aspect = w / 2 / h; camera.updateProjectionMatrix();
       [[S.stage, 0], [S.compareStage, w / 2]].forEach(([st, x]) => { applyPose(st, S.phase); renderer.setViewport(x, 0, w / 2, h); renderer.setScissor(x, 0, w / 2, h); renderer.render(scene, camera); });
     } else {
-      camera.aspect = w / h; camera.updateProjectionMatrix();
+      camera.aspect = w / h;
+      // the subject sits in the middle of the area the panels leave free
+      const free = (sel) => { const e = $(sel); return e ? e.getBoundingClientRect() : null; }, L = free('#left'), R = free('#right'), B = free('#bottom'), Tp = free('#top');
+      if (L && R && B && Tp && R.left - L.right > 200) camera.setViewOffset(w, h, Math.round(w / 2 - (L.right + R.left) / 2), Math.round(h / 2 - (Tp.bottom + 56 + B.top) / 2), w, h); else camera.clearViewOffset();
+      camera.zoom = L && R && B && Tp ? Math.max(0.45, Math.min(1, 1.05 * Math.min((R.left - L.right) / w, (B.top - Tp.bottom - 56) / h))) : 1;
+      camera.updateProjectionMatrix();
       applyPose(S.stage, S.phase); renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
     }
-    const perPx = 2 * orbit.dist * Math.tan(camera.fov * Math.PI / 360) / h;
+    const perPx = 2 * orbit.dist * Math.tan(camera.fov * Math.PI / 360) / h / camera.zoom;
     const nice = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find((v) => v / perPx > 60) || 1;
     $('#scalebar i').style.width = (nice / perPx) + 'px'; $('#scalebar span').textContent = nice >= 1 ? nice + ' m' : (nice * 100) + ' cm';
   }
@@ -350,14 +378,7 @@
     const rows = [];
     const add = (k, v) => rows.push(`<dt>${k}</dt><dd>${v}</dd>`);
     add('Subject', D.subject);
-    if (CAM) add('Capture mode', `${CAM.mode} · ${CAM.cameras.length} view${CAM.cameras.length > 1 ? 's' : ''}`);
     add('Body length', qn(SK.reference_length_m, 3, 'm', 'skeleton.json#reference_length_m'));
-    if (GAIT) {
-      add('Gait period', qn(GAIT.period_s, 3, 's', 'gait.json#period_s'));
-      add('Stride length', qn(GAIT.stride_length_m, 3, 'm', 'gait.json#stride_length_m'));
-      add('Speed', qn(GAIT.speed_m_s, 3, 'm/s', 'gait.json#speed_m_s'));
-    }
-    if (KG) { add('Degrees of freedom', num(KG.dof, 0, '', 'kinematic_graph.json#dof')); add('Ambiguities listed', String(KG.ambiguities.length)); }
     const html = [`<h3>Project</h3><dl>${rows.join('')}</dl>`];
     html.push(`<p class="reason">Scale: ${SK.scale_source}.</p>`);
     if (REP) html.push(`<p class="reason">${REP.wording}</p>`);
@@ -365,16 +386,86 @@
     const ts = D.requirements.target_scale || {}; const keys = Object.keys(ts);
     $('#target').innerHTML = keys.length ? `target robot size: ${keys[0].replace(/_m$/, '').replace(/_/g, ' ')} ${num(ts[keys[0]].value, 2, 'm', 'requirements.yaml#target_scale.' + keys[0] + '.value')} ${badge(ts[keys[0]].provenance)}`
       : 'target robot size: not set';
-    $('#p-name').textContent = D.project; $('#p-sub').textContent = 'media → kinematics · Junkyard Biomimicry';
+    const parts = D.project.replace(/_/g, ' ').split('-');
+    $('#t-name').innerHTML = parts[0] + (parts.length > 1 ? ' <i>' + parts.slice(1).join('-') + '</i>' : '');
+    $('#t-sub').textContent = `${D.subject} · ${CAM ? 'capture mode ' + CAM.mode + ' · ' + CAM.cameras.length + ' view' + (CAM.cameras.length > 1 ? 's' : '') : 'no cameras'}` + (KG ? ` · ${KG.joints.length} joints` : '');
+    $('#p-name').textContent = 'Junkyard Biomimicry'; $('#p-sub').textContent = 'from video to a kinematic model';
     if (REP) {
       const used = REP.research_only_components.map((c) => c.component).join(', ');
-      $('#status-line').innerHTML = `report: <b>${REP.status}</b>` + (REP.blocking_failures.length ? ` · blocking gates missed: ${REP.blocking_failures.join(', ')}` : '') +
-        (REP.missed.length ? ` · other gates missed: ${REP.missed.join(', ')}` : '') + (used ? ` · research-only: ${used}` : '');
+      $('#status-line').innerHTML = `<span class="state">${nice(REP.status)}</span>` + (used ? ` · research-only: ${used}` : '');
     }
+  }
+  // ---------- floating panels of live numbers: gait, model, evidence, status ----------
+  const nice = (s) => String(s).replace(/_/g, ' ');
+  function panels() {
+    let h = '';
+    if (GAIT) {
+      h = '<h3>Gait</h3><div class="big">' + [['period_s', 'period', 3, 's'], ['stride_length_m', 'stride', 3, 'm'], ['speed_m_s', 'speed', 2, 'm/s']]
+        .map(([k, label, d, u]) => `<div><b>${num(GAIT[k].value, d, '', `gait.json#${k}.value`)}</b><span>${label} · ${u}</span> ${badge(GAIT[k].provenance)}</div>`).join('') + '</div>';
+      h += '<div class="duty">' + feet.map((f) => { const q = GAIT.feet[f].duty_factor;
+        return `<span>${nice(f)}</span><div class="bar"><i style="width:${Math.round(q.value * 100)}%"></i></div><span>${num(q.value, 2, '', `gait.json#feet.${f}.duty_factor.value`)}</span>`; }).join('') + '</div>';
+      h += '<p class="reason">Bars: share of the cycle each foot is on the ground (duty factor), estimated from the videos.</p>';
+    }
+    $('#gait').innerHTML = h;
+    h = '';
+    if (KG) {
+      const types = {}; for (const j of KG.joints) types[j.type] = (types[j.type] || 0) + 1;
+      h = `<h3>Model</h3><dl><dt>Degrees of freedom</dt><dd>${num(KG.dof, 0, '', 'kinematic_graph.json#dof')}</dd>`;
+      h += `<dt>Joints</dt><dd>${Object.entries(types).map(([k, v]) => `${v} ${k}`).join(' · ')}</dd>`;
+      h += `<dt>Open questions</dt><dd>${KG.ambiguities.length}</dd>`;
+      const ik = KG.validation && KG.validation.ik_residual_m;
+      if (ik && ik.overall_rms != null) h += `<dt>Keypoint leftover</dt><dd>${num(ik.overall_rms, 1, 'mm', 'kinematic_graph.json#validation.ik_residual_m.overall_rms', 1000)}</dd>`;
+      if (SH) {
+        h += `<dt>Shell parts</dt><dd>${SH.covers.length} ${badge('designed')}</dd>`;
+        if (SH.smallest_gap_m != null) h += `<dt>Smallest gap</dt><dd>${num(SH.smallest_gap_m, 1, 'mm', 'shell.json#smallest_gap_m', 1000)}</dd>`;
+        const touching = SH.covers.filter((c) => c.overlaps.length).length;
+        h += `<dt>Parts that touch</dt><dd>${touching}</dd>`;
+      }
+      h += '</dl>';
+    }
+    $('#model').innerHTML = h;
+    h = '<h3>Evidence</h3><dl>';
+    if (CAM) h += `<dt>Capture</dt><dd>${nice(CAM.mode)} · ${CAM.cameras.length} view${CAM.cameras.length > 1 ? 's' : ''}</dd>`;
+    const si = REP ? REP.steps.findIndex((s) => s.step === 's2b') : -1, per = si >= 0 ? REP.steps[si].numbers || {} : {};
+    for (const [view, v] of Object.entries(per)) if (v && typeof v === 'object' && v.complete_cycles != null)
+      h += `<dt>${nice(view)}</dt><dd>${num(v.complete_cycles, 0, '', `report.json#steps.${si}.numbers.${view}.complete_cycles`)} complete cycle${v.complete_cycles === 1 ? '' : 's'}</dd>`;
+    if (CAM) CAM.cameras.forEach((c, i) => { if (c.reprojection_rms != null) h += `<dt>${nice(c.view)} fit</dt><dd>${num(c.reprojection_rms, 3, '', `cameras.json#cameras.${i}.reprojection_rms`)} ${badge(c.provenance)}</dd>`; });
+    h += `</dl><p class="reason">Scale: ${SK.scale_source}.</p>`;
+    if (REP && REP.research_only_components.length) h += `<p class="reason">Research-only components: ${REP.research_only_components.map((c) => c.component).join(', ')}.</p>`;
+    $('#evidence').innerHTML = h;
+    if (REP) {
+      const bad = REP.blocking_failures.length > 0;
+      $('#status').classList.toggle('missed', bad);
+      $('#status-body').innerHTML = '<ul class="gates">' + REP.blocking_failures.map((g) => `<li class="block">${g} <span class="tag">blocking</span></li>`).join('') + REP.missed.filter((g) => !REP.blocking_failures.includes(g)).map((g) => `<li>${g}</li>`).join('') + '</ul>' +
+        (REP.blocking_failures.length + REP.missed.length ? '<p class="reason">Gates this project misses' + (bad ? '' : ', none of them blocking') + '. The report lists each value and threshold.</p>' : '<p class="reason">No gate missed.</p>');
+    }
+  }
+  // ---------- part list: every shell part by group, click to select and isolate ----------
+  const GROUPS = [['Covers', (c) => c.stage === 1 && c.kind !== 'foot_pad'], ['Housings and actuators', (c) => c.stage !== 1 && c.kind !== 'foot_pad'], ['Foot pads', (c) => c.kind === 'foot_pad']];
+  function buildParts() {
+    const box = $('#parts'); box.innerHTML = '';
+    if (!SH) { box.innerHTML = '<p class="muted">No shell in this project.</p>'; return; }
+    for (const [label, test] of GROUPS) {
+      const list = SH.covers.filter(test); if (!list.length) continue;
+      box.append(el('h3', '', `${label} · ${list.length}`)); box.lastChild.style.margin = '6px 6px 3px';
+      for (const c of list) {
+        const row = el('div', 'part' + (c.overlaps.length ? ' touch' : ''), `<i class="sw"></i><span class="n">${nice(c.id)}</span><span class="c">${nice(c.link)}</span>`);
+        row.dataset.id = c.id; row.title = c.overlaps.length ? 'touches ' + c.overlaps.join(', ') : c.id;
+        row.onclick = () => { touch(); const same = S.selected && S.selected.kind === 'cover' && S.selected.id === c.id; setState(same ? { selected: null, isolate: false } : { selected: { kind: 'cover', id: c.id }, isolate: true }); };
+        box.append(row);
+      }
+    }
+    $('#parts-all').onclick = () => { touch(); setState({ selected: null, isolate: false }); };
+  }
+  function syncParts() {
+    const id = S.selected && S.selected.kind === 'cover' ? S.selected.id : null;
+    document.querySelectorAll('#parts .part').forEach((r) => r.classList.toggle('on', r.dataset.id === id));
+    const ex = S.shell === 'exploded' ? S.explode : 0;
+    $('#explode-stage').textContent = ex <= 0 ? '' : ex < 0.38 ? 'stage 1 · covers lift off' : ex < 0.62 ? 'stage 2 · housings and actuators' : 'stage 3 · the skeleton inside';
   }
   function showSelection() {
     const box = $('#sel-body'), s = S.selected;
-    live = []; showLocks(); $('#pick').value = s ? s.kind + '|' + s.id : '';
+    live = []; showLocks(); syncParts(); $('#pick').value = s ? s.kind + '|' + s.id : '';
     if (!s) { box.innerHTML = '<p class="muted">Click a joint, a link, a keypoint or a cover, or choose one in the list.</p>'; drawCurves(); return; }
     let h = '';
     if (s.kind === 'joint') {
@@ -430,6 +521,7 @@
       h += '</dl>';
     }
     box.innerHTML = h;
+    if (tourT == null) $('#selection').scrollIntoView({ block: 'nearest' });
     // dragging a locked coordinate moves the held angle and the cycle keeps playing; dragging a free one pauses
     box.querySelectorAll('[data-drag]').forEach((inp) => inp.addEventListener('input', () => { const id = inp.dataset.drag; if (S.locks[id] != null) S.locks[id] = +inp.value; else { drag[id] = +inp.value; S.playing = false; } syncUI(); render(); }));
     box.querySelectorAll('[data-lock]').forEach((inp) => inp.addEventListener('change', () => { const id = inp.dataset.lock; setLocks(Object.assign({}, S.locks, { [id]: inp.checked ? true : null })); delete drag[id]; showSelection(); render(); }));
@@ -484,20 +576,20 @@
     g.clearRect(0, 0, w, h); g.font = '20px system-ui'; g.lineWidth = 2;
     const pad = 16, barH = feet.length ? 24 : 0, top = pad + feet.length * (barH + 6) + 8;
     feet.forEach((f, r) => {
-      const y = pad + r * (barH + 6); g.fillStyle = '#22262d'; g.fillRect(pad, y, w - 2 * pad, barH); g.fillStyle = '#34c98a';
+      const y = pad + r * (barH + 6); g.fillStyle = TH.well; g.fillRect(pad, y, w - 2 * pad, barH); g.fillStyle = TH.stance;
       GAIT.contact[f].forEach((v, k) => { if (v) g.fillRect(pad + (w - 2 * pad) * k / K, y, (w - 2 * pad) / K + 1, barH); });
-      g.fillStyle = '#0e1013'; g.fillText(f.replace(/_/g, ' '), pad + 6, y + barH - 5);
+      g.fillStyle = TH.ink; g.fillText(f.replace(/_/g, ' '), pad + 6, y + barH - 5);
     });
     const jt = S.selected && S.selected.kind === 'joint' && KG ? KG.joints.find((j) => j.id === S.selected.id) : null;
-    g.fillStyle = '#8b93a1';
+    g.fillStyle = TH.mute;
     if (jt) {
       const cs = jointDef(jt).coords, all = cs.flatMap((x) => x.trajectory_deg), lo = Math.min(...all, -1), hi = Math.max(...all, 1);
       const Y = (v) => top + (h - top - pad) * (1 - (v - lo) / (hi - lo));
-      g.strokeStyle = '#2f3540'; g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(w - pad, Y(0)); g.stroke();
-      cs.forEach((cc, i) => { g.strokeStyle = ['#ff7a1a', '#5fd4e0', '#b388ff'][i]; g.beginPath(); cc.trajectory_deg.concat([cc.trajectory_deg[0]]).forEach((v, k) => { const x = pad + (w - 2 * pad) * k / K; k ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); }); g.stroke(); });
+      g.strokeStyle = TH.zero; g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(w - pad, Y(0)); g.stroke();
+      cs.forEach((cc, i) => { g.strokeStyle = ['#e8590c', '#16808c', '#7446c9'][i]; g.beginPath(); cc.trajectory_deg.concat([cc.trajectory_deg[0]]).forEach((v, k) => { const x = pad + (w - 2 * pad) * k / K; k ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); }); g.stroke(); });
       g.fillText(`${jt.id} · ${hi.toFixed(0)}° … ${lo.toFixed(0)}°`, pad, h - 4);
     } else if (hasKin) g.fillText('contacts per foot · select a joint to see its angle over the cycle', pad, h - 6);
-    g.strokeStyle = '#e8eaed'; g.beginPath(); const x = pad + (w - 2 * pad) * S.phase; g.moveTo(x, 4); g.lineTo(x, h - 4); g.stroke();
+    g.strokeStyle = TH.ink; g.beginPath(); const x = pad + (w - 2 * pad) * S.phase; g.moveTo(x, 4); g.lineTo(x, h - 4); g.stroke();
   }
 
   // ---------- videos ----------
@@ -543,11 +635,13 @@
     $('#phase-out').textContent = `phase ${S.phase.toFixed(3)}` + (GAIT ? ` · ${(S.phase * period).toFixed(3)} s` : '');
     const lab = $('#split-labels'); lab.classList.toggle('on', S.compare);
     lab.children[0].textContent = 'Stage ' + S.stage + ' · ' + STAGES[S.stage - 1][1]; lab.children[1].textContent = 'Stage ' + S.compareStage + ' · ' + STAGES[S.compareStage - 1][1];
+    syncParts();
     const cap = $('#caption'); cap.textContent = S.caption; cap.classList.toggle('show', !!S.caption);
   }
   function setState(patch) {
     for (const [k, v] of Object.entries(patch)) { if (k === 'layers') Object.assign(S.layers, v); else if (k === 'orbit') Object.assign(orbit, v); else if (k !== 'locks') S[k] = v; }
     if (!stageOK(S.stage)) S.stage = 1;
+    if ('theme' in patch) applyTheme(S.theme);
     trans = null;
     if ('locks' in patch) setLocks(patch.locks);   // after the phase, so that `true` holds the angle shown at that phase
     tourOpacity = null;
@@ -572,6 +666,10 @@
   $('#play').onclick = () => { touch(); togglePlay(); };
   $('#speed').onchange = (e) => { touch(); setState({ speed: +e.target.value }); };
   $('#phase').oninput = (e) => { touch(); setState({ phase: +e.target.value, playing: false }); };
+  // camera presets: a view state
+  [['Cine', 2.2, 0.22], ['Side', Math.PI / 2, 0.04], ['Front', 0, 0.06], ['Top', Math.PI / 2, 1.45]].forEach(([label, az, elv]) => {
+    const b = el('button', '', label); b.onclick = () => { touch(); setState({ orbit: { az, el: elv } }); }; $('#views').append(b); });
+  $('#btn-theme').onclick = () => { touch(); setState({ theme: S.theme === 'dark' ? 'light' : 'dark' }); };
   $('#btn-report').onclick = () => { touch(); $('#report').showModal(); };
   $('#report-close').onclick = () => $('#report').close();
 
@@ -610,7 +708,7 @@
   });
   window.addEventListener('keyup', (e) => { if (e.key === ' ' && !typing(e.target) && !$('#report').open) e.preventDefault(); });
   // any click or wheel anywhere hands the page back from the tour (the tour button toggles by itself)
-  window.addEventListener('pointerdown', (e) => { if (!(e.target.closest && e.target.closest('#btn-tour'))) touch(); }, true);
+  window.addEventListener('pointerdown', (e) => { if (!(e.target.closest && e.target.closest('#btn-tour, #tour-chip'))) touch(); }, true);
   window.addEventListener('wheel', () => touch(), { capture: true, passive: true });
 
   // ---------- report dialog ----------
@@ -633,7 +731,7 @@
   const TOUR = [
     [0, 5, 'The robot shell, bound to the fitted model', { stage: hasKin ? 3 : hasMotion ? 2 : 1, shell: 'on', k: 0, sk: 0, ax: 0, paths: 0 }],
     [5, 9, 'Ghost: the model inside the shell', { shell: 'ghost', k: 0, sk: 1, ax: 0, paths: 0 }],
-    [9, 14, 'Exploded: each cover is a concept, bound to a link', { shell: 'exploded', k: 1, sk: 1, ax: 0, paths: 0 }],
+    [9, 14, 'Taken apart: covers, then housings, then the skeleton', { shell: 'exploded', k: 1, sk: 1, ax: 0, paths: 0 }],
     [14, 18, 'Skeleton: joint centres estimated from the videos', { shell: 'hidden', k: 0, sk: 1, ax: 0, paths: 0, stage: hasMotion ? 2 : 1 }],
     [18, 23, 'Joint axes and observed ranges, coloured by provenance', { shell: 'hidden', k: 0, sk: 1, ax: 1, paths: 0, sel: 1 }],
     [23, 28, 'Foot paths and contacts of the fitted model', { shell: 'ghost', k: 0, sk: 1, ax: 0, paths: 1 }],
@@ -654,7 +752,7 @@
     const inspect = o.sel && tourJoint && S.stage === 3 && t >= step[0] + 1 && t < step[1] - 0.6 ? { kind: 'joint', id: tourJoint } : null;
     const reselect = selKey(S.selected) !== selKey(inspect); S.selected = inspect;
     trans = null; tourOpacity = lerp(SHELL_OPACITY[before.shell], SHELL_OPACITY[o.shell], ramp(t, step[0], step[0] + 0.7));
-    S.explode = step[2].startsWith('Exploded') ? 0.75 * ramp(t, step[0], step[0] + 1.5) * (1 - ramp(t, step[1] - 1, step[1])) : 0;
+    S.explode = step[2].startsWith('Taken apart') ? 0.9 * ramp(t, step[0], step[0] + 1.5) * (1 - ramp(t, step[1] - 1, step[1])) : 0;
     Object.assign(S.layers, { shell: true, body: false, skeleton: !!o.sk, kinematic: !!(o.ax || o.paths), axes: !!o.ax, ranges: !!o.ax, paths: !!o.paths, contacts: !!o.paths, videos: true });
     S.caption = step[2]; S.playing = true; S.phase = (t * S.speed / period) % 1;
     orbit.az = 2.2 + t * 0.16; orbit.el = 0.22 + 0.1 * Math.sin(t * 0.25);
@@ -662,9 +760,9 @@
   }
   // the running tour loops until any click, wheel or key; 30 s without input starts it again
   let tourT = null, lastInput = performance.now();
-  function tourOn(on) { tourT = on ? 0 : null; $('#btn-tour').classList.toggle('on', on); $('#tour-chip').classList.toggle('show', on); }
+  function tourOn(on) { tourT = on ? 0 : null; $('#btn-tour').classList.toggle('on', on); const chip = $('#tour-chip'); chip.classList.add('show'); if (on) $('#right').scrollTop = 0; chip.classList.toggle('idle', !on); chip.lastElementChild.textContent = on ? 'auto tour · click to take over' : '▶ resume tour'; }
   function touch() { lastInput = performance.now(); if (tourT != null) { tourOn(false); tourOpacity = null; S.caption = ''; syncUI(); render(); } }
-  $('#btn-tour').onclick = () => { if (tourT != null) { touch(); return; } tourOn(true); };
+  $('#btn-tour').onclick = $('#tour-chip').onclick = () => { if (tourT != null) { touch(); return; } tourOn(true); };
 
   // ---------- loop ----------
   let last = performance.now();
@@ -672,7 +770,7 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (tourT != null) { tourT = (tourT + dt) % TOUR_END; tourSeek(tourT); }
     else {
-      if (!window.__noIdleTour && now - lastInput > 30000 && S.playing) tourOn(true);
+      if (!window.__noIdleTour && now - lastInput > 25000 && S.playing) tourOn(true);
       if (trans && performance.now() - trans.t0 >= TRANS_MS) { trans = null; if (!S.playing) render(); }
       if (trans && !S.playing) render();
       if (S.playing) { liveSelection(); S.phase = (S.phase + dt * S.speed / period) % 1; $('#phase').value = S.phase; $('#phase-out').textContent = `phase ${S.phase.toFixed(3)}` + (GAIT ? ` · ${(S.phase * period).toFixed(3)} s` : ''); syncVideos(false); drawCurves(); render(); }
@@ -680,11 +778,12 @@
     requestAnimationFrame(tick);
   }
 
-  buildKin(); buildPicker(); summary(); $('#report-body').innerHTML = reportHTML(); resize(); syncUI(); showSelection(); syncVideos(true); render();
+  applyTheme(S.theme); buildKin(); buildPicker(); buildParts(); summary(); panels(); $('#report-body').innerHTML = reportHTML(); resize(); syncUI(); showSelection(); syncVideos(true); render();
   window.viewer = { ready: true, hash: D.hash, setState, getState: () => JSON.parse(JSON.stringify(S)), tourSeek, tourDuration: TOUR_END, render,
     select: (kind, id) => { S.selected = kind ? { kind, id } : null; showSelection(); render(); },
     coordinates: shownAngles,   // coordinate id -> angle in the pose on screen, degrees (locks and drags included)
     release: () => setState({ locks: {} }),
     ids: { joints: KG ? KG.joints.map((j) => j.id) : [], covers: Object.keys(covers), links: linkIds, keypoints: names, coordinates: KG ? KG.joints.flatMap((j) => j.coordinates.map((c) => c.id)) : [] } };
+  if (!window.__noIdleTour) tourOn(true);   // the page runs itself until someone takes over
   requestAnimationFrame(tick);
 })();
