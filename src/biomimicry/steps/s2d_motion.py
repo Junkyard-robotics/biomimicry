@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from biomimicry.capture import fusion
 from biomimicry.contracts import PROVENANCE_CODES, Provenance, derived, q
 from biomimicry.contracts.models import FootGait, Gait, MotionMeta, ViewTiming
 from biomimicry.fit import frames
@@ -11,6 +12,10 @@ from biomimicry.fit import gait as gaitfit
 from biomimicry.fit import rotations as rot
 from biomimicry.project import Ctx
 from biomimicry.steps.common import skeleton_subject
+
+
+def fit_centre(positions: np.ndarray, subject, names: list[str]) -> np.ndarray:
+    return positions[:, [names.index(k) for k in subject.root.points if k in names]].mean(1)
 
 
 def run(ctx: Ctx) -> None:
@@ -74,13 +79,32 @@ def run(ctx: Ctx) -> None:
     R, s_dir, s_roll, centre = frames.link_frames(X, subject, names, rest, sigma)
     solver = str(p["solver"])
     observed = positions
+    # -- what is not observed is not fitted: those links stay in the standing pose ---------------
+    held: dict[str, str] = {}
+    floor = float(p["observed_min_confidence"])
+    for link in subject.links:
+        if link.parent is None or not link.tip:
+            continue
+        sure = float(np.mean(conf[:, names.index(link.tip)]))
+        if link.id in p["not_observed"]:
+            held[link.id] = "listed as not observed for this capture"
+        elif link.parent in held:
+            held[link.id] = f"carried by {link.parent}, which is not observed"
+        elif sure < floor:
+            held[link.id] = f"mean keypoint confidence {sure:.2f} under {floor}"
+    held_points = [names.index(subject.link(l).tip) for l in held]
+    weights = np.clip(conf, 0.05, 1.0)
+    weights[:, held_points] = 0.0
     if solver == "mink":
         from biomimicry.adapters import mink_ik
 
         e_idx = [names.index(e) for e in effectors]
         planted = mink_ik.planted_targets(positions[:, e_idx], g.stance, stride)
-        fit = mink_ik.solve(subject, names, rest, positions, np.clip(conf, 0.05, 1.0), planted, g.stance,
-                            stance_cost=float(p["stance_cost"]), posture_cost=float(p["posture_cost"]))  # fmt: skip
+        # a foot is pinned only where the contact is sure; elsewhere it follows its keypoint
+        pinned = g.stance & (g.confidence >= float(p["stance_min_confidence"]))
+        fit = mink_ik.solve(subject, names, rest, positions, weights, planted, pinned,
+                            stance_cost=float(p["stance_cost"]), posture_cost=float(p["posture_cost"]),
+                            smooth_cost=float(p["smooth_cost"]), smooth_harmonics=int(p["smooth_harmonics"]))  # fmt: skip
         R, fk = fit.rotations, fit.positions
         root_pos = fit.centre
         positions = fk  # bone lengths are constant by construction from here on
@@ -98,7 +122,42 @@ def run(ctx: Ctx) -> None:
     else:
         raise ValueError(f"unknown motion solver '{solver}': mink or geometric")
     ik_err = np.linalg.norm(fk - observed, axis=-1)
+    ik_err[:, held_points] = np.nan  # held links are not fitted: their keypoints are not a residual
     ik_rms = float(np.sqrt(np.nanmean(ik_err**2)))
+    per_joint = {n: round(float(np.sqrt(np.nanmean(ik_err[:, j] ** 2))), 4) for j, n in enumerate(names)
+                 if j not in held_points}  # fmt: skip
+    # residual in the image: the fitted skeleton against the 2D cycle of each view, in body lengths
+    reprojection = {}
+    for cv in capture.views:
+        rec, c = cam_by_view[cv.view], project.load_arrays(f"cycles/{cv.view}.npz")
+        if rec.model == "pinhole" or rec.scale is None:
+            continue
+        seen = fusion.ViewCycle(cv.view, c["mean"][:, sel], c["weight"][:, sel], np.eye(3), 1.0)
+        obs, w = fusion.shifted(seen, float(rec.phase_shift_cycle or 0.0))
+        rel = (fk - fit_centre(fk, subject, names)[:, None]) / scale
+        proj = rel @ (np.array(rec.rotation)[:2].T * float(rec.scale)) + np.array(
+            rec.offset or [0.0, 0.0]
+        )
+        gap = np.linalg.norm(proj - obs, axis=-1)
+        ok = (w > 0) & np.isfinite(gap)
+        ok[:, held_points] = False
+        keep = [j for j in range(len(names)) if ok[:, j].any()]
+        bias = np.array(
+            [
+                np.mean((proj - obs)[ok[:, j], j], axis=0) if ok[:, j].any() else [0, 0]
+                for j in range(len(names))
+            ]
+        )
+        moving = np.linalg.norm(proj - obs - bias[None], axis=-1)
+        reprojection[cv.view] = {
+            "rms_body_lengths": round(
+                float(np.sqrt(np.mean(gap[ok] ** 2)) / float(rec.scale) / (L_ref / scale)), 4
+            ),
+            "rms_after_removing_each_keypoint_offset": round(
+                float(np.sqrt(np.mean(moving[ok] ** 2)) / float(rec.scale) / (L_ref / scale)), 4
+            ),
+            "keypoints": len(keep),
+        }
     links = [l.id for l in subject.links]
     velocity = rot.periodic_derivative(positions, period, 1, int(p["harmonics"])) + stride / period
     acceleration = rot.periodic_derivative(positions, period, 2, int(p["harmonics"]))
@@ -107,11 +166,12 @@ def run(ctx: Ctx) -> None:
     contribution = fused["contribution"][:, sel]
     code = np.zeros((len(names), 3), dtype=np.int8)
     components = {}
-    cam_dir = np.array(cam_by_view[views[0]].rotation)[2] if mode == "A" else None
+    one_view = mode == "A" or len(views) == 1
+    cam_dir = np.array(cam_by_view[views[0]].rotation)[2] if one_view else None
     for j, name in enumerate(names):
         used = [views[i] for i in range(len(views)) if contribution[i, j] > 0.02]
         prov = [data_prov.value] * 3
-        if mode == "A":  # what the single camera cannot see comes from the template (V2)
+        if one_view:  # what the single camera cannot see comes from the template (V2)
             prov = [
                 Provenance.synthetic.value if abs(cam_dir[c]) > 0.5 else data_prov.value
                 for c in range(3)
@@ -175,6 +235,7 @@ def run(ctx: Ctx) -> None:
         },
         provenance_codes=PROVENANCE_CODES, components=components, views=view_timing,
         ik_residual_m=q(ik_rms, "m", kin_prov, 1.0), has_time_series=has_series,
+        not_observed=list(held), not_observed_reasons=held,
     ))  # fmt: skip
 
     leg_len = {}
@@ -211,7 +272,7 @@ def run(ctx: Ctx) -> None:
     # -- gates -----------------------------------------------------------------------------
     thr = float(p["ik_residual_fraction"])
     ctx.gate("ik_residual", "Rigid-skeleton residual (share of body length)", ik_rms / L_ref <= thr, value=ik_rms / L_ref,
-             threshold=f"<= {thr}", blocking=True, detail=f"worst joint: {names[int(np.argmax(np.sqrt(np.mean(ik_err**2, 0))))]}")  # fmt: skip
+             threshold=f"<= {thr}", blocking=True, detail=f"worst joint: {names[int(np.nanargmax(np.nan_to_num(np.sqrt(np.nanmean(ik_err**2, 0)))))]}")  # fmt: skip
     slip = {
         e: float(g.slip[i] / leg_len[e]) for i, e in enumerate(effectors) if np.isfinite(g.slip[i])
     }
@@ -229,5 +290,19 @@ def run(ctx: Ctx) -> None:
     )
     ctx.gate("contact_height", "Contacts consistent with foot height", low >= 0.9, value=float(low), threshold=">= 0.9",
              detail="share of stance samples with the foot in the lowest quarter of its lift")  # fmt: skip
+    if held:
+        ctx.notes.append(
+            "not observed, held in the standing pose (not fitted, not animated): " + ", ".join(held)
+        )
+    ctx.numbers.update(
+        {
+            "residual_per_keypoint_m": per_joint,
+            "reprojection": reprojection,
+            "not_observed": held,
+            "pinned_stance_share": round(float(pinned.sum() / max(g.stance.sum(), 1)), 3)
+            if solver == "mink"
+            else None,
+        }
+    )
     ctx.numbers.update({"period_s": round(period, 4), "stride_length_m": round(float(stride[0]), 4), "speed_m_s": round(speed, 4),
                         "anchor_view": anchor[0].view, "ik_residual_m": round(ik_rms, 5), "solver": solver})  # fmt: skip

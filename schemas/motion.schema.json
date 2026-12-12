@@ -250,6 +250,21 @@
       "title": "Mode",
       "type": "string"
     },
+    "not_observed": {
+      "description": "Links held in the standing pose: not fitted, not animated",
+      "items": {
+        "type": "string"
+      },
+      "title": "Not Observed",
+      "type": "array"
+    },
+    "not_observed_reasons": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Not Observed Reasons",
+      "type": "object"
+    },
     "provenance_codes": {
       "additionalProperties": {
         "type": "integer"

@@ -131,35 +131,8 @@ def test_subject_config_maps_covers_and_joint_types_to_kit_parts():
     assert {l.cover for l in load_subject("quadruped").links} <= set(plan["covers"])
 
 
-def test_shell_of_a_project_is_kit_parts_with_a_clearance_record(project_c):
+def test_shell_layer_of_a_project_is_kept_and_empty(project_c):
     shell = json.loads((project_c / "shell.json").read_text())
-    kinds = {c["kind"] for c in shell["covers"]}
-    assert {
-        "trunk",
-        "limb",
-        "housing",
-        "gimbal",
-        "foot_pad",
-        "segment",
-        "actuator",
-        "axis_mark",
-        "sensor",
-    } <= kinds
-    assert all(c["part"] in kit.PARTS for c in shell["covers"])
-    assert all(
-        c["status"] == "concept" and c["mass_role"] == "none" and c["collision_role"] == "none"
-        for c in shell["covers"]
-    )
-    assert all(
-        c["joint"] for c in shell["covers"] if c["kind"] in ("housing", "gimbal", "actuator")
-    )
-    assert shell["clearance_m"] > 0 and shell["smallest_gap_m"] is not None
-    # an exception is listed on both parts, with its phase
-    for x in shell["overlap_pairs"]:
-        assert 0 <= x["at_cycle"] < 1 and x["depth_m"] > 0
-        assert any(x["b"] in c["overlaps"] for c in shell["covers"] if c["id"].startswith(x["a"]))
-    report = json.loads((project_c / "reports" / "shell.json").read_text())
-    gate = next(g for g in report["gates"] if g["id"] == "interpenetration")
-    assert (gate["status"] == "ok") == (not shell["overlap_pairs"]) and gate["value"] == len(
-        shell["overlap_pairs"]
-    )
+    assert shell["covers"] == [] and shell["overlap_pairs"] == []
+    assert "later stage" in shell["note"]
+    assert not (project_c / "shell.glb").exists()

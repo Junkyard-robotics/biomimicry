@@ -30,15 +30,13 @@
       <label class="row"><input type="checkbox" id="compare"> compare with <select id="compare-stage"></select></label>
     </section>
     <section class="panel">
-      <h3>Robot shell <span class="tag concept">concept</span></h3>
-      <div id="shell-modes" class="seg"></div>
-      <label class="row">explode <input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
-      <div class="stages-note" id="explode-stage"></div>
+      <h3>Kinematic model</h3>
+      <div id="model-modes" class="seg"></div>
       <label class="row"><input type="checkbox" id="isolate"> isolate selected</label>
-      <label class="row"><input type="checkbox" id="overlaps" checked> highlight parts that touch</label>
+      <p class="reason" id="shell-note">Bars are as long as the links and bearings sit on the fitted axes. The robot shell is a later stage.</p>
     </section>
     <section class="panel grow">
-      <h3>Parts <button id="parts-all" class="mini">show all</button></h3>
+      <h3>Bars and bearings <button id="parts-all" class="mini">show all</button></h3>
       <div id="parts"></div>
     </section>
     <details class="panel">
@@ -68,7 +66,7 @@
     <div id="tracks"><div id="videos"></div><div id="curves"><canvas id="curve"></canvas></div></div>
   </footer>
   <div id="hud"><div id="scalebar"><i></i><span></span></div><div id="target"></div></div>
-  <div id="keys">space play / pause · 1 2 3 stage · o h g e shell on / hidden / ghost / exploded</div>
+  <div id="keys">space play / pause · 1 2 3 stage · o g h model solid / ghost / hidden</div>
   <div id="credit">Junkyard Biomimicry · page conventions after <b>Teardown</b> (MIT, elvarofficial and whaleyxbt) · three.js (MIT)</div>
 </div>
 <dialog id="report"><div class="dlg-head"><h2>Report</h2><button id="report-close">Close</button></div><div id="report-body"></div></dialog>

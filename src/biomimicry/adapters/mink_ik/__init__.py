@@ -152,6 +152,8 @@ def solve(
     stance_cost: float = 100.0,
     posture_cost: float = 1e-2,
     start: np.ndarray | None = None,
+    smooth_cost: float = 0.0,
+    smooth_harmonics: int = 5,
 ) -> Fit:
     """Poses of the rigid skeleton closest to ``targets`` (K, J, 3) over a periodic cycle.
 
@@ -185,6 +187,28 @@ def solve(
         q, used = track(
             model, sites, x, w, start, posture, rest_q, max_iterations=6, tolerance=1e-6
         )
+    if smooth_cost > 0:
+        # Temporal smoothness: the coordinates of the first solve, low-passed around the cycle, are
+        # what a second solve is held near while it still follows the targets and the planted feet.
+        calm = q.copy()
+        quats = [(3, 7)] + [
+            (int(model.jnt_qposadr[j]), int(model.jnt_qposadr[j]) + 4)
+            for j in range(model.njnt)
+            if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_BALL
+        ]
+        for a, b in quats:
+            for k in range(1, K):
+                if calm[k, a:b] @ calm[k - 1, a:b] < 0:
+                    calm[k, a:b] *= -1
+        spectrum = np.fft.rfft(calm, axis=0)
+        spectrum[smooth_harmonics + 1 :] = 0
+        calm = np.fft.irfft(spectrum, n=K, axis=0)
+        for a, b in quats:
+            calm[:, a:b] /= np.linalg.norm(calm[:, a:b], axis=1, keepdims=True)
+        hold = np.full(model.nv, smooth_cost)
+        hold[:6] = smooth_cost
+        q, more = track(model, sites, x, w, calm, hold, None, max_iterations=20, tolerance=1e-6)
+        used += more
     data = mujoco.MjData(model)
     links = [l.id for l in subject.links]
     rotations = {l: np.zeros((K, 3, 3)) for l in links}

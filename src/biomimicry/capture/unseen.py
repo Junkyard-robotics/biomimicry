@@ -67,6 +67,7 @@ def place(
     rules: dict,
     paws: list[str],
     measured_ratio: dict[str, float] | None = None,
+    fixed: dict[str, tuple[float, float]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, list[Placed]]:
     """Fill the unseen joints of ``xy`` (F, J, 2) and ``conf`` (F, J); returns what was placed."""
     xy, conf = xy.copy(), conf.copy()
@@ -118,9 +119,12 @@ def place(
                  share * (d.mean() / lower / expected - 1.0) / RATIO_SIGMA],
             ])  # fmt: skip
 
-        sol = least_squares(res, np.array([a0, b0]), method="lm")
-        a, b = (float(c) for c in sol.x)
-        d = distance(sol.x)
+        if fixed and name in fixed:  # measured standing pose: a fixed point of the trunk frame
+            a, b = fixed[name]
+        else:
+            sol = least_squares(res, np.array([a0, b0]), method="lm")
+            a, b = (float(c) for c in sol.x)
+        d = distance(np.array([a, b]))
         xy[trunk, j] = T[trunk] + a * u[trunk] + b * v[trunk]
         conf[:, j] = np.where(trunk, float(rules.get("confidence", 0.35)), 0.0)
         placed.append(Placed(name, round(a, 4), round(b, 4), round(float(np.median(d)), 2),

@@ -297,6 +297,39 @@
       "title": "SkeletonLink",
       "type": "object"
     },
+    "SkeletonSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "between": {
+          "description": "The two keypoints it joins",
+          "items": {
+            "type": "string"
+          },
+          "title": "Between",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "length_m": {
+          "$ref": "#/$defs/Q"
+        },
+        "link": {
+          "description": "Link this bar is rigid with",
+          "title": "Link",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "link",
+        "between",
+        "length_m"
+      ],
+      "title": "SkeletonSegment",
+      "type": "object"
+    },
     "TopologyAlternative": {
       "additionalProperties": false,
       "properties": {
@@ -364,6 +397,19 @@
     "reference_length_m": {
       "$ref": "#/$defs/Q"
     },
+    "rest_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where the standing pose comes from when it was measured",
+      "title": "Rest Source"
+    },
     "scale": {
       "$ref": "#/$defs/Q",
       "description": "Metres per body length"
@@ -371,6 +417,14 @@
     "scale_source": {
       "title": "Scale Source",
       "type": "string"
+    },
+    "segments": {
+      "description": "Rigid bars inside a link (shoulder blade, pelvis, spine)",
+      "items": {
+        "$ref": "#/$defs/SkeletonSegment"
+      },
+      "title": "Segments",
+      "type": "array"
     },
     "subject_class": {
       "title": "Subject Class",

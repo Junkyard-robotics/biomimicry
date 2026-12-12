@@ -87,7 +87,7 @@ def payload(project: Project, out: Path, progress=lambda _m: None) -> dict[str, 
         "project": project.file.name, "subject": project.file.subject_class, "hash": project.hash(), "files": files,
         "requirements": io.read_yaml(project.path("requirements.yaml")), "three": THREE_VERSION,
         "explain": project.path("reports/explain.md").read_text() if project.path("reports/explain.md").exists() else "",
-        "glb": {name: _b64(project.path(f"{name}.glb")) for name in ("body", "shell") if project.path(f"{name}.glb").exists()},
+        "glb": {name: _b64(project.path(f"{name}.glb")) for name in ("body",) if project.path(f"{name}.glb").exists()},
         "videos": videos(project, out, progress),
     }  # fmt: skip
     if project.path("motion.npz").exists():

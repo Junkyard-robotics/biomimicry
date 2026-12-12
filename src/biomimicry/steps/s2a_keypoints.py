@@ -67,14 +67,21 @@ def run(ctx: Ctx) -> None:
                     ):
                         ratios[joint] = float(pair[0].value) / float(pair[1].value)
                 seen_conf = np.where(raw_conf >= float(p["min_confidence"]), raw_conf, 0)
+                standing = subject.standing_pose(project.requirements.standing_landmarks)
+                fixed = {
+                    joint: unseen.template_coordinates(standing, tuple(rules["frame"]), joint)
+                    for joint in rules["joints"]
+                    if joint in standing and all(k in standing for k in rules["frame"])
+                }
                 raw_xy, raw_conf, placed = unseen.place(names, raw_xy, seen_conf, subject.rest, rules,
-                                                        list(subject.end_effectors), ratios)  # fmt: skip
+                                                        list(subject.end_effectors), ratios, fixed)  # fmt: skip
                 arrays["inferred"] = np.array([n in {q.name for q in placed} for n in names])
                 inferred_all.update(q.name for q in placed)
                 ctx.numbers.setdefault("inferred_joints", {})[file if cv.passes else cv.view] = {
                     q.name: {"a": q.a, "b": q.b, "length_px": q.length_px, "length_change": q.length_change,
                              "bone_ratio": q.ratio, "expected_ratio": q.expected_ratio,
-                             "ratio_from": "measured" if q.name in ratios else "template", "frames": q.frames}
+                             "ratio_from": "measured" if q.name in ratios else "template", "frames": q.frames,
+                             "placed_from": "measured standing pose" if q.name in fixed else "fit"}
                     for q in placed
                 }  # fmt: skip
             if source.sidecar:

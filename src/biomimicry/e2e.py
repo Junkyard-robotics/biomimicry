@@ -73,6 +73,8 @@ def run_example(
                 n.startswith("error:") for s in report["steps"] for n in s.get("notes", [])
             ),
         )
+        if filmed and primary:
+            row["look"], row["look_note"] = looked(example, project)
         if find_spec("biomimicry.viewer.build"):
             view = api.view(project, check=check and primary, film=film and primary)
             row.update(
@@ -87,6 +89,33 @@ def run_example(
             + (f", blocking gates missed: {', '.join(row['blocking'])}" if row["blocking"] else "")
             + (f", other gates missed: {', '.join(row['missed'])}" if row["missed"] else ""))  # fmt: skip
     return rows
+
+
+def looked(example: Path, project: Path) -> tuple[str, str]:
+    """Whether a person or an agent looked at this walk before it is published (docs/method.md, 11).
+
+    ``look.yaml`` of the example records a comparison of the stick-figure renders with the previous
+    version and the clip: a verdict and the signature of the walk that was looked at. A walk that
+    changed since needs a new look.
+    """
+    from biomimicry.viewer import sticks
+
+    record = example / "look.yaml"
+    if not record.exists():
+        return (
+            "missing",
+            "nobody has compared the rendered walk with the previous version and the clip",
+        )
+    data = io.read_yaml(record)
+    try:
+        walk = sticks.load(project, "this run")
+    except Exception as exc:  # no motion to look at
+        return "missing", f"no walk to look at ({exc})"
+    if not sticks.same_walk(walk, data.get("signature") or []):
+        return "stale", "the walk changed since it was last looked at"
+    if data.get("verdict") != "not_worse":
+        return "worse", str(data.get("notes") or "looks worse than the previous version").strip()
+    return "ok", str(data.get("notes") or "").strip()
 
 
 def failed(row: dict[str, Any]) -> bool:
@@ -120,8 +149,8 @@ footer{margin-top:40px;color:#8b93a1;font-size:13px}
 <h1>Junkyard Biomimicry</h1>
 <p>From videos of a moving subject to a queryable kinematic model. Each showcase below is one offline page built
 from the files of a project: nothing on it is computed by a server.</p>
-<p>All numbers are estimated, fitted or computed from video. The robot shell is a concept cover with no mass or
-collision role.</p>
+<p>All numbers are estimated, fitted or computed from video. The pages draw the kinematic model itself; the robot
+shell is a later stage.</p>
 __CARDS__
 <footer>Code Apache-2.0, data and documentation CC BY 4.0 ·
 <a href="https://github.com/Junkyard-robotics/biomimicry">source</a></footer>
@@ -134,8 +163,23 @@ def write_site(rows: list[dict[str, Any]], site: Path) -> Path:
 
     site.mkdir(parents=True, exist_ok=True)
     cards = []
-    for name in dict.fromkeys(r["example"] for r in rows):
+
+    def in_progress(name: str) -> list[str]:
+        """Why a filmed example is not finished: a missed blocking gate, or no look before publishing."""
+        why = []
+        for r in rows:
+            if r["example"] != name or not r.get("filmed") or not r.get("primary"):
+                continue
+            if r.get("blocking"):
+                why.append("blocking gates missed: " + ", ".join(r["blocking"]))
+            if r.get("look", "ok") != "ok":
+                why.append(r.get("look_note", "not looked at"))
+        return why
+
+    names = list(dict.fromkeys(r["example"] for r in rows))
+    for name in sorted(names, key=lambda n: bool(in_progress(n))):  # finished examples first
         mine = [r for r in rows if r["example"] == name]
+        why = in_progress(name)
         links = []
         for r in sorted(mine, key=lambda r: not r["primary"]):
             if r["view"] is None:
@@ -144,6 +188,11 @@ def write_site(rows: list[dict[str, Any]], site: Path) -> Path:
                 )
                 continue
             folder = r["example"] + (f"-{r['set']}" if r["set"] else "")
+            if r.get("look") == "worse":  # looks worse than what is published: withheld
+                links.append(
+                    f'<span class="wait">withheld<small>{html.escape(r.get("look_note", ""))}</small></span>'
+                )
+                continue
             publish(Path(r["view"]).parent, site, folder)
             gates = (
                 "all blocking gates pass"
@@ -154,7 +203,9 @@ def write_site(rows: list[dict[str, Any]], site: Path) -> Path:
                 gates += f"; {len(r['missed'])} other gate(s) missed"
             links.append(f'<a class="{"primary" if r["primary"] else ""}" href="{folder}/index.html">{html.escape(r["set_title"] or folder)}'
                          f"<small>mode {r.get('mode') or '?'} · {html.escape(gates)}</small></a>")  # fmt: skip
-        cards.append(f'<div class="card"><h2>{html.escape(mine[0]["title"])}</h2><p>{html.escape(mine[0]["description"])}</p>'
+        label = ' <span class="wait">· work in progress</span>' if why else ""
+        reason = f'<p class="wait">{html.escape("; ".join(why))}</p>' if why else ""
+        cards.append(f'<div class="card"><h2>{html.escape(mine[0]["title"])}{label}</h2><p>{html.escape(mine[0]["description"])}</p>{reason}'
                      f'<div class="sets">{"".join(links)}</div></div>')  # fmt: skip
     (site / "index.html").write_text(INDEX.replace("__CARDS__", "\n".join(cards)))
     (site / ".nojekyll").write_text("")

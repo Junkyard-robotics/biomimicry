@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+import yaml
 
 from biomimicry import api
 from biomimicry.project import ProjectError
@@ -70,12 +71,20 @@ def _steps(result: dict[str, Any]) -> None:
 
 
 @app.command()
-def init(name: Annotated[Path, typer.Argument(help="Folder of the new project.")], subject: Annotated[str, typer.Option(help="Subject class.")] = "quadruped",
+def init(name: Annotated[Path, typer.Argument(help="Folder of the new project.")], subject: Annotated[str | None, typer.Option(help="Subject class (default: the one the example names, else quadruped).")] = None,
          media: Annotated[Path | None, typer.Option(help="Example folder or folder of clips (default: <name>/media).")] = None,
          capture_set: Annotated[str | None, typer.Option("--set", help="Capture set of an example.")] = None,
          mode: Annotated[str, typer.Option(help="auto, A, B or C.")] = "auto", force: Annotated[bool, typer.Option(help="Replace an existing project.")] = False,
          as_json: Json = False) -> None:  # fmt: skip
     """Create a project from a media folder."""
+    if subject is None:
+        example = (media / "example.yaml") if media else None
+        named = (
+            yaml.safe_load(example.read_text()).get("subject_class")
+            if example and example.exists()
+            else None
+        )
+        subject = named or "quadruped"
     r = _guard(lambda: api.init(name, subject, media, capture_set, mode, force), as_json)
     _finish(
         r,
@@ -84,6 +93,58 @@ def init(name: Annotated[Path, typer.Argument(help="Folder of the new project.")
             f"{r['status']}: {r['project']}  views: {', '.join(r['views']) or 'none'}"
         ),
     )
+
+
+@app.command("measure-photo")
+def measure_photo(
+    landmarks: Annotated[Path, typer.Argument(help="Landmark file (pixels, scale marks, camera assumptions).")],
+    photo: Annotated[Path | None, typer.Option(help="The photo, to write an annotated copy next to the landmark file.")] = None,
+    as_json: Json = False,
+) -> None:  # fmt: skip
+    """Lengths and joint heights from a side-on standing photo with a scale stick."""
+    from biomimicry.capture import photo_measure
+
+    def work():
+        data = photo_measure.measure(landmarks)
+        out = None
+        if photo:
+            out = landmarks.parent / "standing_photo_annotated.jpg"
+            photo_measure.annotate(photo, landmarks, out)
+        return {
+            "status": "ok",
+            "measurements": data["measurements"],
+            "annotated": str(out) if out else None,
+        }
+
+    _finish(
+        _guard(work, as_json),
+        as_json,
+        lambda r: typer.echo("\n".join(f"{k}: {v['value']} +- {v['uncertainty_m']}" for k, v in r["measurements"].items())),
+    )  # fmt: skip
+
+
+@app.command()
+def look(
+    project: ProjectArg,
+    against: Annotated[list[str] | None, typer.Option("--with", help="label=path of another project or of a published walk (.npz); may be repeated.")] = None,
+    out: Annotated[Path | None, typer.Option(help="Film to write (default: <project>/view/look.mp4).")] = None,
+    label: Annotated[str, typer.Option(help="Label of this project in the render.")] = "this run",
+    keep: Annotated[Path | None, typer.Option(help="Also save this walk as a published walk (.npz) for later comparisons.")] = None,
+    as_json: Json = False,
+) -> None:  # fmt: skip
+    """Stick-figure renders (side, front, top; normal and slow) next to the clip, to look before publishing."""
+    from biomimicry.viewer import sticks
+
+    def work():
+        others = [(item.split("=", 1)[0], Path(item.split("=", 1)[1])) for item in against or []]
+        result = sticks.render([(label, project), *others], out or project / "view" / "look.mp4")
+        walk = sticks.load(project, label)
+        result["signature"] = sticks.signature(walk)
+        if keep:
+            sticks.save(walk, keep)
+        return {"status": "ok", **result}
+
+    _finish(_guard(work, as_json), as_json, lambda r: typer.echo(f"{r['film']}\n{r['sheet']}"))
 
 
 @app.command()

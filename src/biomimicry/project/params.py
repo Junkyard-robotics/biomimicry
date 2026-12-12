@@ -35,12 +35,15 @@ DEFAULTS: dict[str, Any] = {
         "bone_disagreement": 0.15,
         "downweight": 0.25,
         "refine_phase": True,
+        "backbone": "none",  # "mocapanything": the mean cycle comes from the backbone, pulled to the 2D keypoints
+        "backbone_pull": 0.7,
         "max_phase_shift_cycle": 0.08,
     },
     "skeleton": {
         "symmetry_tolerance": 0.10,
         "silhouette_frames": 24,
         "scale_dimension": None,
+        "standing_tolerance": 0.03,  # standing skeleton against the measured standing pose
     },
     "motion": {
         "ik_residual_fraction": 0.05,
@@ -50,6 +53,11 @@ DEFAULTS: dict[str, Any] = {
         "solver": "mink",  # "geometric" is the rule of the first release, kept as the baseline
         "stance_cost": 100.0,
         "posture_cost": 0.01,
+        "stance_min_confidence": 0.5,  # a stance foot is pinned only where the contact is this sure
+        "smooth_cost": 0.0,  # > 0: a second solve held near the low-passed joint coordinates
+        "smooth_harmonics": 5,
+        "not_observed": [],  # links held in the standing pose whatever the keypoints say
+        "observed_min_confidence": 0.0,  # links whose tip keypoint is less sure are held too
     },
     "kinematics": {
         "harmonics": 6,
@@ -58,6 +66,7 @@ DEFAULTS: dict[str, Any] = {
         "margin_small": 6.0,
         "small_range_deg": 10.0,
         "bootstrap": 24,
+        "type_cycles": 3,  # pooled cycles needed before the data may replace an anatomical prior
         "replace_share": 0.9,  # an alternative replaces the prior type when it wins this share of resamples
         "replace_margin": 20.0,  # ... and beats the prior by this score in the median
         "stability_runs": 20,  # perturbed reruns of the type decision

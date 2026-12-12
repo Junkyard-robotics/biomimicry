@@ -3,6 +3,19 @@
     "MediaRights": {
       "additionalProperties": false,
       "properties": {
+        "consent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Statement of the person visible in the footage agreeing to appear in published clips",
+          "title": "Consent"
+        },
         "licence": {
           "anyOf": [
             {
@@ -281,6 +294,14 @@
     "schema_version": {
       "title": "Schema Version",
       "type": "string"
+    },
+    "standing_landmarks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Q"
+      },
+      "description": "Landmarks of the subject standing, side on: [forward_m, height_m] each, from one source",
+      "title": "Standing Landmarks",
+      "type": "object"
     },
     "target_scale": {
       "additionalProperties": {

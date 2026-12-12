@@ -1,0 +1,65 @@
+# A quadruped whose standing pose was measured on a side photo with a scale.
+# Everything not written here comes from quadruped.yaml. Maps merge key by key, lists replace.
+extends: quadruped
+id: quadruped_landmarks
+dimensions:
+  # "Shoulder height" is what a tape gives: ground to withers. The shoulder joint is lower and has
+  # its own name. "Body length" stays the reference length of the template, shoulder joints to hip
+  # joints; what a tape gives along the body is "chest to rump".
+  shoulder_height: {height_of: [withers]}
+  withers_height: {height_of: [withers]}
+  chest_to_rump_length: {between: [[chest_front], [rump_back]]}
+  shoulder_joint_height: {height_of: [shoulder_l, shoulder_r]}
+  hip_joint_height: {height_of: [hip_l, hip_r]}
+  wrist_height: {height_of: [wrist_l, wrist_r]}
+  hock_height: {height_of: [hock_l, hock_r]}
+standing_gate: [shoulder_height, hip_joint_height, chest_to_rump_length]   # compared with the measured standing pose
+landmarks:             # landmark of a standing side photo -> keypoints that take its place (both sides alike)
+  withers: [withers, neck_base]
+  shoulder_joint: [shoulder_l, shoulder_r]
+  elbow: [elbow_l, elbow_r]
+  wrist: [wrist_l, wrist_r]
+  front_paw_contact: [fore_paw_l, fore_paw_r]
+  hip_joint: [hip_l, hip_r]
+  knee: [knee_l, knee_r]
+  hock: [hock_l, hock_r]
+  hind_paw_contact: [hind_paw_l, hind_paw_r]
+  front_of_chest: [chest_front]
+  back_of_rump: [rump_back]
+  tail_base: [tail_base]
+  base_of_skull: [head_base]
+  nose: [nose]
+segments:              # rigid bars inside the trunk: the bones that carry the shoulder and hip joints
+  - {id: spine, link: trunk, between: [withers, tail_base]}
+  - {id: shoulder_blade_l, link: trunk, between: [withers, shoulder_l]}
+  - {id: shoulder_blade_r, link: trunk, between: [withers, shoulder_r]}
+  - {id: pelvis_l, link: trunk, between: [tail_base, hip_l]}
+  - {id: pelvis_r, link: trunk, between: [tail_base, hip_r]}
+link_dimensions:
+  metacarpus_l: fore_foot_length
+  metacarpus_r: fore_foot_length
+  metatarsus_l: hind_foot_length
+  metatarsus_r: hind_foot_length
+rest:
+  withers: [0.42, 0.0, 0.24]
+  chest_front: [0.66, 0.0, -0.10]
+  rump_back: [-0.68, 0.0, -0.04]
+root_points_add: [withers, chest_front, rump_back]
+detectors:
+  superanimal_quadruped:
+    map:
+      back_base: withers
+    infer:
+      # The trunk frame runs along the back. With a measured standing pose the shoulder and hip
+      # joints are fixed points of that frame (shoulder blade and pelvis taken as rigid with the
+      # trunk); without one they are fitted from the constant length of the bone below.
+      frame: [tail_base, withers]
+benchmark:
+  backbone_rig:
+    withers: Spine3
+clips:
+  thresholds:
+    preferred_cycles: 3
+    passes_per_side: 3
+    short_min_cycles: 0
+    short_end_trim_s: 0.1

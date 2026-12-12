@@ -166,6 +166,11 @@ def run(ctx: Ctx) -> None:
     positions = motion["positions"]
     conf_kp = {n: float(np.mean(motion["confidence"][:, j])) for j, n in enumerate(names)}
     forced = dict(p.get("alternatives") or {})
+    motion_meta = project.load("motion")
+    held = dict(
+        motion_meta.not_observed_reasons
+    )  # links held in the standing pose by the motion step
+    forced |= {subject.link(l).joint: "fixed" for l in held if subject.link(l).joint}
     rng = np.random.default_rng(ctx.seed)
 
     # -- 1, 2: axis fitting; the type starts from the anatomical prior of the subject config -------
@@ -245,6 +250,9 @@ def run(ctx: Ctx) -> None:
 
     boot_scores: dict[str, list[dict[str, float]]] = {l.id: [] for l in moving}
     boot_axes: dict[str, list[dict[str, np.ndarray]]] = {l.id: [] for l in moving}
+    # The data may replace an anatomical prior only with enough pooled cycles; with fewer, the
+    # resamples still give the spread of the axes, and every joint type is its prior.
+    types_from_data = cycles_used >= int(p["type_cycles"])
     if n_boot and cycles_used >= 3:
         for delta in bootstrap_positions(fused, cameras, sel, scale, n_boot, rng):
             scores, axes = refit(positions + rot.periodic_smooth(delta, cutoff))
@@ -259,11 +267,16 @@ def run(ctx: Ctx) -> None:
     # -- decision: the prior, unless one alternative wins the resamples by a set margin (V20) ------
     ranked: dict[str, list[joints.JointFit]] = {}
     decisions: dict[str, dict] = {}
+    if not types_from_data:
+        ctx.notes.append(
+            f"joint types are the anatomical priors: {cycles_used} pooled cycles, {p['type_cycles']} needed "
+            "before the data may replace one"
+        )
     for link in moving:
         d = joints.decide(
             link.expected,
             free[link.id],
-            boot_scores[link.id],
+            boot_scores[link.id] if types_from_data else [],
             float(p["replace_share"]),
             float(p["replace_margin"]),
             {f.model for f in free[link.id] if unseen(f, link)},
@@ -303,7 +316,7 @@ def run(ctx: Ctx) -> None:
                 seen_axes[link.id].append(axes[link.id][fits[link.id].model])
     for link in moving:
         d = decisions[link.id]
-        if d.get("forced") or not stab_scores[link.id]:
+        if d.get("forced") or not stab_scores[link.id] or not types_from_data:
             continue
         again = joints.decide(
             link.expected,
@@ -540,6 +553,8 @@ def run(ctx: Ctx) -> None:
             home=np.round(rot.log(f.home), 6).tolist(), coordinates=coords, confidence=round(j_conf, 3), provenance=j_prov,
             residual_deg=round(f.residual_deg, 3), margin=None if margin is None else round(margin, 2), reason=reason, candidates=cands,
             ambiguous=bool(flagged) and any(r[0] != "synthetic_only" or "single view" in r[2] for r in flagged),
+            observed=link.id not in held,
+            observed_note=f"not observed: {held[link.id]}; held in the standing pose" if link.id in held else None,
         ))  # fmt: skip
     g_links = []
     for link in subject.links:
@@ -745,7 +760,8 @@ def run(ctx: Ctx) -> None:
     replaced = {l: d for l, d in decisions.items() if d["replaced"]}
     ctx.gate("type_stability", "Joint types unchanged under input noise", not changed, value=len(changed), threshold="0 joints", blocking=True,
              detail=(f"{n_stab} perturbed runs; the rule gives another type for: {changed}" if changed
-                     else f"{n_stab} runs with inputs perturbed by the noise of the fused points; the rule gives the same type for every joint"))  # fmt: skip
+                     else f"{n_stab} runs with inputs perturbed by the noise of the fused points; the rule gives the same type for every joint"
+                     if types_from_data else "joint types are the anatomical priors (too few pooled cycles for the data to replace one), so noise cannot change them"))  # fmt: skip
     worst_ratio = max([dev / max(sp, 1.0) for l in fits for dev, sp in zip(axis_dev[l], spread[l] or [0.0] * len(axis_dev[l]), strict=False)] or [0.0])  # fmt: skip
     ctx.gate("axis_stability", "Axes under input noise stay within their reported spread", worst_ratio <= 3.0, value=round(worst_ratio, 2), threshold="<= 3 x spread",
              detail="worst ratio of the axis movement over the perturbed runs to the bootstrap spread (floor 1 deg)")  # fmt: skip

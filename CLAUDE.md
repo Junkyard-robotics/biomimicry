@@ -36,13 +36,13 @@ with a recorded reason · V15 third-party code only through `adapters/`, pinned,
 src/biomimicry/
   contracts/   Pydantic models, provenance, schema export
   project/     project folder, step graph, hashing, invalidation, reports
-  subjects/    subject configs (quadruped.yaml): everything subject-dependent
+  subjects/    subject configs (quadruped.yaml, variants that extend it): everything subject-dependent
   capture/     detectors, cycles and phase, cameras, fusion, silhouettes
   steps/       s0, s2a, s2b, s2c, s1, s2d, s3, shell; s4..s8 registered as not_available
   fit/         rotations, link frames, gait, joint models and selection, kinematic model
   export/      mjcf, urdf, bvh, glb, mesh, signatures
   adapters/    third-party code behind one module each (mink; MoCapAnything in its own interpreter)
-  shell/       robot shell kit (parametric parts) and clearance fitting
+  shell/       robot shell kit (parametric parts); kept, not called: the shell layer is empty for now
   synth/       synthetic examples with a known answer (three.js through Playwright)
   verify/      gates and thresholds
   viewer/      single-file showcase, checks, contact sheet, film
@@ -66,6 +66,15 @@ make e2e            # every example, steps 0-3, report, showcase
 make e2e-check      # the same with the headless viewer checks
 make site           # the folder published on GitHub Pages
 uv run jy-bio synth examples/synth_dog     # re-render an example and its known answer
+uv run jy-bio look <project> --with "published=examples/<name>/published_walk.npz"   # stick renders to compare
+```
+
+Before publishing a filmed example: render with `jy-bio look`, compare by eye with the published walk and
+the clip in all three views, and record the verdict in `examples/<name>/look.yaml` (`docs/method.md`, 11).
+If it looks worse in any view, do not publish: write why in `docs/BLOCKED.md`.
+
+```sh
+uv run jy-bio measure-photo examples/dog/measurement/landmarks.yaml
 ```
 
 ## Conventions

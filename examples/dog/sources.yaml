@@ -1,57 +1,15 @@
-# The person box of each sidecar is masked on the copy given to the keypoint detector only.
 schema_version: '1.0'
 sources:
-- file: media/public/pass_01_side_left.mp4
-  view: side_left
-  azimuth_deg: null
-  elevation_deg: null
+- file: media/public/sequence_3_pass01_side_right.mp4
+  view: side_right
   owner: Junkyard Robotics (filmed by the repository owner)
   licence: CC-BY-4.0
   origin: filmed
   capture_set: a
-  tool: null
-  tool_terms: null
-  prompt: null
   fps: 60.0
-  t0_s: null
-  notes: Walking pass, frames 3745 to 3806 of the recording. Hand-held phone, dog on a lead.
-  sidecar: media/sidecars/pass_01_side_left.json
+  sidecar: media/sidecars/sequence_3_pass01_side_right.json
   public_safe: true
-  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
-    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.
-- file: media/public/pass_02_side_left.mp4
-  view: side_left
-  azimuth_deg: null
-  elevation_deg: null
-  owner: Junkyard Robotics (filmed by the repository owner)
-  licence: CC-BY-4.0
-  origin: filmed
-  capture_set: a
-  tool: null
-  tool_terms: null
-  prompt: null
-  fps: 60.0
-  t0_s: null
-  notes: Walking pass, frames 5155 to 5222 of the recording. Hand-held phone, dog on a lead.
-  sidecar: media/sidecars/pass_02_side_left.json
-  public_safe: true
-  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
-    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.
-- file: media/public/pass_03_side_left.mp4
-  view: side_left
-  azimuth_deg: null
-  elevation_deg: null
-  owner: Junkyard Robotics (filmed by the repository owner)
-  licence: CC-BY-4.0
-  origin: filmed
-  capture_set: a
-  tool: null
-  tool_terms: null
-  prompt: null
-  fps: 60.0
-  t0_s: null
-  notes: Walking pass, frames 155 to 190 of the recording. Hand-held phone, dog on a lead.
-  sidecar: media/sidecars/pass_03_side_left.json
-  public_safe: true
-  consent: The person visible in the frame is the owner of the footage and agrees to appear in the published clip
-    (stated 11 December 2026). Anyone else who becomes visible must be masked in the published file.
+  consent: The person visible in the footage is its owner and agrees to appear in the published clips
+    (stated 11 and 12 December 2026). Anyone else who becomes visible must be masked in the published
+    file.
+  notes: 'Walking pass, frames 322 to 393 of sequence_3; marked: fragment, cycles counted from the keypoints.'
