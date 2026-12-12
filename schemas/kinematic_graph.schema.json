@@ -21,7 +21,8 @@
             "synthetic_only",
             "bootstrap_spread",
             "close_alternative",
-            "unobserved_axis"
+            "unobserved_axis",
+            "unstable_type"
           ],
           "title": "Reason",
           "type": "string"

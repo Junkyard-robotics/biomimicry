@@ -143,7 +143,7 @@ def _signed(P: np.ndarray) -> np.ndarray:
 
 def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s_roll: np.ndarray,
               start: tuple[np.ndarray, np.ndarray] | None = None, harmonics: int | None = None,
-              floor: float = 1e-9) -> JointFit:  # fmt: skip
+              floor: float = 1e-9, max_nfev: int = 600) -> JointFit:  # fmt: skip
     """Least-squares fit of one joint model to relative rotations ``Q`` (K, 3, 3)."""
     d = DOF[model]
     mean = rot.mean_rotation(Q)
@@ -167,7 +167,7 @@ def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s
             delta = np.einsum("kji,kjl->kil", A @ euler_part(ang, d) @ B, Q)
             return _whiten(delta, bone, s_bend, s_roll).ravel()
 
-        sol = lm.solve(res, np.zeros(6), max_nfev=600, xtol=1e-10, ftol=1e-10)
+        sol = lm.solve(res, np.zeros(6), max_nfev=max_nfev, xtol=1e-10, ftol=1e-10)
         return _finish(
             model, Q, rot.exp(sol.x[:3]) @ A0, B0 @ rot.exp(sol.x[3:]), bone, s_bend, s_roll
         )
@@ -188,15 +188,24 @@ def fit_model(model: str, Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s
 
 
 def select(Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s_roll: np.ndarray, expected: str | None, p: dict,
-           forced: str | None = None) -> list[JointFit]:  # fmt: skip
-    """Fits of the four models, best first (``forced`` puts one model first regardless of score)."""
+           forced: str | None = None, start: dict[str, JointFit] | None = None) -> list[JointFit]:  # fmt: skip
+    """Fits of the four models, best first (``forced`` puts one model first regardless of score).
+
+    The score adds the leftover rotation, a charge per parameter and, when ``expected`` is given, a
+    prior on that type. With ``expected`` None every type has the same prior: the scores then compare
+    what the data alone says, which is what the bootstrap rule of the kinematics step needs.
+    ``start`` gives earlier fits of the same joint to restart from (resampled data).
+    """
     K = len(Q)
     floor = np.radians(float(p["noise_floor_deg"]))
     sb, sr = np.sqrt(s_bend**2 + floor**2), np.sqrt(s_roll**2 + floor**2)
     n_eff = 3 * (2 * int(p["harmonics"]) + 1)
     fits = []
     for model in DOF:
-        f = fit_model(model, Q, bone, sb, sr, harmonics=int(p["harmonics"]), floor=floor)
+        first = start.get(model) if start else None
+        f = fit_model(model, Q, bone, sb, sr, harmonics=int(p["harmonics"]), floor=floor,
+                      start=(first.A, first.B) if first is not None and model in ("hinge", "universal") else None,
+                      max_nfev=36 if first is not None else 600)  # fmt: skip
         pe = float(p["expected_prior"])
         f.prior = (pe if model == expected else (1 - pe) / 3) if expected in DOF else 0.25
         params = sum(2 * h + 1 for h in f.orders) + CONSTANTS[model]
@@ -209,6 +218,62 @@ def select(Q: np.ndarray, bone: np.ndarray, s_bend: np.ndarray, s_roll: np.ndarr
     if forced:
         fits.sort(key=lambda f: f.model != forced)
     return fits
+
+
+def decide(prior: str | None, full: list[JointFit], resampled: list[dict[str, float]], share: float,
+           margin: float, hidden: set[str] | frozenset = frozenset()) -> dict:  # fmt: skip
+    """The joint type: the anatomical prior, unless the data replaces it with strong, repeatable evidence.
+
+    ``full`` are the fits on all the data (equal priors) and ``resampled`` the scores of every model on
+    each bootstrap resample. The prior is kept unless one alternative has the best score in at least
+    ``share`` of the resamples and beats the prior by ``margin`` in the median. Only a richer model
+    can do that: a poorer one that wins because a coordinate moves little is listed, not chosen. A prior with a
+    coordinate that does not move, or that this capture cannot show (``hidden``: a rotation a single
+    camera does not see), cannot be fitted: the richest model below it that the data supports stands
+    in, and the report says so. Hidden models are never chosen.
+    """
+    by_model = {f.model: f for f in full}
+    usable = [f for f in full if np.isfinite(f.score) and f.model not in hidden]
+    out = {
+        "prior": prior,
+        "replaced": False,
+        "stand_in": False,
+        "wins": {},
+        "margin": None,
+        "runner": None,
+    }
+    if prior not in by_model:
+        out["model"] = usable[0].model
+        return out
+    held = prior
+    if not np.isfinite(by_model[prior].score) or prior in hidden:
+        below = [f for f in usable if DOF[f.model] < DOF[prior]]
+        held = (below or usable)[0].model
+        out["stand_in"] = True
+    out["model"] = held
+    if not resampled:
+        return out
+    wins: dict[str, int] = {}
+    for scores in resampled:
+        scores = {m: s for m, s in scores.items() if m not in hidden}
+        best = min(scores, key=scores.get)
+        wins[best] = wins.get(best, 0) + 1
+    out["wins"] = {m: round(n / len(resampled), 3) for m, n in sorted(wins.items())}
+    others = {m: n for m, n in wins.items() if m != held}
+    if not others:
+        return out
+    rival = max(others, key=others.get)
+    out["runner"] = rival
+    if DOF[rival] < DOF[held]:
+        # A poorer model wins on the charge per parameter when a coordinate moves little. That is
+        # no evidence against the prior, which fits at least as well: only misfit replaces it.
+        return out
+    gaps = [s[held] - s[rival] for s in resampled if np.isfinite(s.get(rival, np.inf))]
+    gap = float(np.median(gaps)) if gaps else float("-inf")
+    out["runner"], out["margin"] = rival, (round(gap, 2) if np.isfinite(gap) else None)
+    if others[rival] / len(resampled) >= share and gap >= margin:
+        out["model"], out["replaced"] = rival, True
+    return out
 
 
 def world_axes(

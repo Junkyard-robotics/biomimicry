@@ -297,7 +297,12 @@ class Ambiguity(Model):
     joint: str
     parameter: str
     reason: Literal[
-        "small_range", "synthetic_only", "bootstrap_spread", "close_alternative", "unobserved_axis"
+        "small_range",
+        "synthetic_only",
+        "bootstrap_spread",
+        "close_alternative",
+        "unobserved_axis",
+        "unstable_type",
     ]
     detail: str
 

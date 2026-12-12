@@ -20,14 +20,14 @@ own code needs a recorded reason (`docs/decisions/reuse.md`). Sizes are non-blan
 | 2D keypoints | `capture/detectors.py` | 293 | reused: DeepLabCut 3, SuperAnimal-Quadruped, in its own interpreter | keep; role reduced to contacts, reprojection checks and the baseline |
 | Unseen joints placed from seen ones | `capture/unseen.py` | 109 | own | baseline only |
 | Cycle extraction, phase alignment | `capture/cycle.py`, `steps/s2b_cycles.py` | 482 | own on SciPy | keep; applied to the backbone output too |
-| Camera models, triangulation core | `capture/cameras.py` | 142 | own | baseline; calibrated views go to a library (see decisions) |
+| Camera models, triangulation core | `capture/cameras.py` | 142 | own | keep (decision 2: aniposelib tried, not adopted) |
 | Single-view lift, uncalibrated multi-view fusion | `capture/fusion.py`, `steps/s2c_triangulate.py` | 709 | own on SciPy least squares | baseline candidate A only |
 | Silhouette widths | `capture/silhouette.py` | 78 | own on OpenCV | keep |
 | Skeleton scaling | `steps/s1_skeleton.py` | 269 | own | keep; hand-given lengths first, held constant |
 | Link orientations from positions (rotation fit) | `fit/frames.py`, `fit/rotations.py` | 334 | own | **replaced by mink** (inverse kinematics on MuJoCo); kept for the baseline |
 | Contacts, root motion, gait | `fit/gait.py`, `steps/s2d_motion.py` | 387 | own | keep; stance feet become solver constraints |
-| Joint-model fitting and selection | `fit/joints.py`, `steps/s3_kinematics.py` | 785 | own | keep; priors and bootstrap added |
-| Kinematic model, forward kinematics | `fit/model.py` | 87 | own | keep (MuJoCo for replay) |
+| Joint-model fitting and selection | `fit/joints.py`, `steps/s3_kinematics.py` | 785 | own | keep; anatomy-first type rule, bootstrap and noise stability added |
+| Kinematic model, forward kinematics | `fit/model.py` | 87 | own | keep for forward kinematics; its inverse kinematics is **replaced by mink** on the exported model |
 | MJCF writer and replay | `export/mjcf.py` | 136 | own writer, replay reused: MuJoCo | keep |
 | URDF writer and check | `export/urdf.py` | 96 | own writer, check reused: Pinocchio | keep |
 | BVH writer | `export/bvh.py` | 53 | own | see decisions (format libraries) |

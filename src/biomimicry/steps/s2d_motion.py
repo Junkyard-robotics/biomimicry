@@ -68,11 +68,37 @@ def run(ctx: Ctx) -> None:
     stride = np.array([float(np.linalg.norm(g.stride)), 0.0, 0.0])
     positions = X + root_pos[:, None]
 
-    # -- link rotations and the rigid-bone reconstruction ------------------------------------
+    # -- link rotations on the rigid skeleton ---------------------------------------------------
+    # Direction and roll uncertainties come from the data in both cases; the rotations come from
+    # the solver: mink on the fixed skeleton (default), or the geometric rule of the first release.
     R, s_dir, s_roll, centre = frames.link_frames(X, subject, names, rest, sigma)
-    fk = frames.forward_positions(R, centre, subject, names, rest) + root_pos[:, None]
-    ik_err = np.linalg.norm(fk - positions, axis=-1)
-    ik_rms = float(np.sqrt(np.mean(ik_err**2)))
+    solver = str(p["solver"])
+    observed = positions
+    if solver == "mink":
+        from biomimicry.adapters import mink_ik
+
+        e_idx = [names.index(e) for e in effectors]
+        planted = mink_ik.planted_targets(positions[:, e_idx], g.stance, stride)
+        fit = mink_ik.solve(subject, names, rest, positions, np.clip(conf, 0.05, 1.0), planted, g.stance,
+                            stance_cost=float(p["stance_cost"]), posture_cost=float(p["posture_cost"]))  # fmt: skip
+        R, fk = fit.rotations, fit.positions
+        root_pos = fit.centre
+        positions = fk  # bone lengths are constant by construction from here on
+        world = lambda i, run: fk[run % K, e_idx[i]] + run[:, None] / K * stride[None]  # noqa: E731
+        for i in range(len(effectors)):
+            on = g.stance[:, i]
+            if not on.any() or on.all() or not np.isfinite(g.slip[i]):
+                continue
+            start = next(k for k in range(K) if on[k] and not on[k - 1])
+            run = start + np.arange(next(n for n in range(K) if not on[(start + n) % K]))
+            path = world(i, run)
+            g.slip[i] = float(np.linalg.norm(path - path.mean(0), axis=1).max() * 2)
+    elif solver == "geometric":
+        fk = frames.forward_positions(R, centre, subject, names, rest) + root_pos[:, None]
+    else:
+        raise ValueError(f"unknown motion solver '{solver}': mink or geometric")
+    ik_err = np.linalg.norm(fk - observed, axis=-1)
+    ik_rms = float(np.sqrt(np.nanmean(ik_err**2)))
     links = [l.id for l in subject.links]
     velocity = rot.periodic_derivative(positions, period, 1, int(p["harmonics"])) + stride / period
     acceleration = rot.periodic_derivative(positions, period, 2, int(p["harmonics"]))
@@ -106,6 +132,8 @@ def run(ctx: Ctx) -> None:
         "sigma_direction": np.stack([s_dir[l] for l in links], 1), "sigma_roll": np.stack([s_roll[l] for l in links], 1),
         "stride": stride,
     }  # fmt: skip
+    if solver == "mink":
+        arrays["solver_q"] = fit.q
     has_series = "series_positions" in fused
     if has_series:
         arrays |= {"series_positions": fused["series_positions"][:, sel] * scale, "series_root": fused["series_root"] * scale,
@@ -140,6 +168,7 @@ def run(ctx: Ctx) -> None:
             "sigma_direction": "(samples, links) rad: uncertainty of the bone direction",
             "sigma_roll": "(samples, links) rad: uncertainty of the roll about the bone",
             "stride": "(3,) m: displacement per cycle",
+            **({"solver_q": "(samples, nq) coordinates of the solver's skeleton model (free root, ball joints)"} if solver == "mink" else {}),
             **({"series_positions": "(frames, joints, 3) m: full time series relative to the trunk centre",
                 "series_root": "(frames, 3) m: trunk-centre path", "series_phase": "(frames,) cycles",
                 "series_time": "(frames,) s"} if has_series else {}),
@@ -201,4 +230,4 @@ def run(ctx: Ctx) -> None:
     ctx.gate("contact_height", "Contacts consistent with foot height", low >= 0.9, value=float(low), threshold=">= 0.9",
              detail="share of stance samples with the foot in the lowest quarter of its lift")  # fmt: skip
     ctx.numbers.update({"period_s": round(period, 4), "stride_length_m": round(float(stride[0]), 4), "speed_m_s": round(speed, 4),
-                        "anchor_view": anchor[0].view, "ik_residual_m": round(ik_rms, 5)})  # fmt: skip
+                        "anchor_view": anchor[0].view, "ik_residual_m": round(ik_rms, 5), "solver": solver})  # fmt: skip
