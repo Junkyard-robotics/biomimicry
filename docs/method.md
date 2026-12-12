@@ -205,6 +205,16 @@ concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it ke
   fitted motion leaves, and parts that still touch are highlighted, not hidden;
 - the page makes no network request, and nothing done in it changes the project.
 
+The page follows the interface conventions of Teardown (MIT; no Teardown code is included): the 3D stage
+fills the window and square hairline panels float over it. On the left, the stage, the shell modes and a
+list of every shell part (a click selects and isolates it). On the right, live numbers: status (gates
+missed), gait, model, the selected joint or part, evidence (views, complete cycles, camera fit). At the
+bottom, the phase transport, the source videos with their keypoints and the contact and angle tracks. The
+explode slider works in three stages: covers lift off, then housings and actuators, then the skeleton shows
+inside. Foot pads light while their foot is on the ground. The tour starts when the page opens; a click, a
+wheel or a key takes over and keeps the state, the chip then offers to resume, and 25 s without input
+resumes it. The theme is light, with a dark option; the theme is a view state.
+
 ## 11. Command line
 
 ```text

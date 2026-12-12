@@ -108,9 +108,10 @@ def test_keys_and_tour_take_over(page):
         page.keyboard.press(key)
         assert page.evaluate(state)["shell"] == mode
     assert "space" in page.inner_text("#keys")
-    # the tour loops past its end, shows its chip and yields to a click, a wheel or a key
+    # the tour loops past its end, shows its chip and yields to a click, a wheel or a key;
+    # the chip then stays and offers to resume
     tour_on = "document.getElementById('btn-tour').classList.contains('on')"
-    chip = "getComputedStyle(document.getElementById('tour-chip')).display !== 'none'"
+    chip = "!document.getElementById('tour-chip').classList.contains('idle')"
     for take_over in (
         lambda: page.mouse.click(700, 300),
         lambda: page.mouse.wheel(0, 40),
@@ -122,6 +123,10 @@ def test_keys_and_tour_take_over(page):
         page.wait_for_function(
             f"!({tour_on}) && !({chip})", timeout=5000
         )  # no fixed wait: slow machines
+        assert "resume" in page.inner_text("#tour-chip").lower()
+    page.click("#tour-chip")  # the chip itself starts the tour again
+    page.wait_for_function(f"{tour_on} && {chip}", timeout=5000)
+    page.keyboard.press("Shift")
     # one beat of the tour inspects a joint of the kinematic graph, the others select nothing
     duration = page.evaluate("window.viewer.tourDuration")
     picked = set()
