@@ -41,9 +41,9 @@ rest:
   hind_paw_r: [-0.52, -0.11, -0.83]
 links:
   - {id: trunk, parent: null, points: [shoulder_l, shoulder_r, hip_l, hip_r, neck_base, tail_base], radius: 0.17, cover: trunk}
-  - {id: neck, parent: trunk, origin: neck_base, tip: head_base, joint: neck_joint, expected: hinge, radius: 0.10, cover: limb}
+  - {id: neck, parent: trunk, origin: neck_base, tip: head_base, joint: neck_joint, expected: hinge, radius: 0.10, cover: chain}
   - {id: head, parent: neck, origin: head_base, tip: nose, joint: head_joint, expected: fixed, radius: 0.09, cover: head}
-  - {id: tail, parent: trunk, origin: tail_base, tip: tail_tip, joint: tail_joint, expected: hinge, radius: 0.03, cover: limb}
+  - {id: tail, parent: trunk, origin: tail_base, tip: tail_tip, joint: tail_joint, expected: hinge, radius: 0.03, cover: chain}
   - {id: upper_arm_l, parent: trunk, origin: shoulder_l, tip: elbow_l, joint: shoulder_joint_l, expected: universal, radius: 0.07, cover: limb}
   - {id: forearm_l, parent: upper_arm_l, origin: elbow_l, tip: wrist_l, joint: elbow_joint_l, expected: hinge, radius: 0.045, cover: limb}
   - {id: metacarpus_l, parent: forearm_l, origin: wrist_l, tip: fore_paw_l, joint: wrist_joint_l, expected: hinge, radius: 0.035, cover: limb}
@@ -114,6 +114,55 @@ detectors:
 alternatives:
   - {id: scapula_fixed, description: "Shoulder centre fixed on the trunk", prior: 0.7, selected: true}
   - {id: scapula_sliding, description: "Shoulder centre slides on the rib cage (not fitted in v1)", prior: 0.3, selected: false}
+benchmark:             # how this class is compared with reference motion (biomimicry.bench)
+  chains:              # four legs (fore left, fore right, hind left, hind right), four points down each
+    own:
+      - [shoulder_l, elbow_l, wrist_l, fore_paw_l]
+      - [shoulder_r, elbow_r, wrist_r, fore_paw_r]
+      - [hip_l, knee_l, hock_l, hind_paw_l]
+      - [hip_r, knee_r, hock_r, hind_paw_r]
+    mvsydog:           # joints of the MV-SyDog rig
+      - [LeftFrontShoulder, LeftFrontElbow, LeftFrontKnee, LeftFrontPaw]
+      - [RightFrontShoulder, RightFrontElbow, RightFrontKnee, RightFrontPaw]
+      - [LeftBackUpLeg, LeftBackMiddleLeg, LeftBackFoot, LeftBackPaw]
+      - [RightBackUpLeg, RightBackMiddleLeg, RightBackFoot, RightBackPaw]
+    3ddogs:            # skin markers of 3DDogs: near the joints, not on their centres
+      - [l_shdr, l_elb, l_dist_rad, l_meta_carp]
+      - [r_shdr, r_elb, r_dist_rad, r_meta_carp]
+      - [l_grt_trc, l_stifle, l_hock, l_meta_tars]
+      - [r_grt_trc, r_stifle, r_hock, r_meta_tars]
+    backbone:          # joints of the dog rig the backbone predicts
+      - [L_UpperArm, L_Forearm, L_Hand, L_Finger0]
+      - [R_UpperArm, R_Forearm, R_Hand, R_Finger0]
+      - [L_Thigh, L_Calf, L_Foot, L_Toe0]
+      - [R_Thigh, R_Calf, R_Foot, R_Toe0]
+  backbone_rig:        # our keypoint -> joint of the backbone's dog rig
+    shoulder_l: L_UpperArm
+    elbow_l: L_Forearm
+    wrist_l: L_Hand
+    fore_paw_l: L_Finger0
+    shoulder_r: R_UpperArm
+    elbow_r: R_Forearm
+    wrist_r: R_Hand
+    fore_paw_r: R_Finger0
+    hip_l: L_Thigh
+    knee_l: L_Calf
+    hock_l: L_Foot
+    hind_paw_l: L_Toe0
+    hip_r: R_Thigh
+    knee_r: R_Calf
+    hock_r: R_Foot
+    hind_paw_r: R_Toe0
+    neck_base: Neck
+    head_base: Head
+    nose: Head_Muzzle
+    tail_base: Spine0_Tail
+    tail_tip: Spine0_Tail4
+shell_kit:             # which part of the shell kit (biomimicry.shell.kit) dresses what
+  covers: {trunk: trunk_module, limb: link_cover, head: head_module, chain: chain_segments}
+  joints: {hinge: hinge_housing, universal: gimbal_housing, ball: gimbal_housing}
+  actuators: true      # a motor-sized placeholder beside each hinge housing
+  foot_pads: true      # a pad under each end effector
 defaults: {}           # overrides of step parameters for this class
 
 clips:

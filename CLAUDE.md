@@ -41,6 +41,8 @@ src/biomimicry/
   steps/       s0, s2a, s2b, s2c, s1, s2d, s3, shell; s4..s8 registered as not_available
   fit/         rotations, link frames, gait, joint models and selection, kinematic model
   export/      mjcf, urdf, bvh, glb, mesh, signatures
+  adapters/    third-party code behind one module each (mink; MoCapAnything in its own interpreter)
+  shell/       robot shell kit (parametric parts) and clearance fitting
   synth/       synthetic examples with a known answer (three.js through Playwright)
   verify/      gates and thresholds
   viewer/      single-file showcase, checks, contact sheet, film

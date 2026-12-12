@@ -23,7 +23,7 @@ versions of the tools that wrote it. JSON Schemas for every file are in `schemas
 | `robot.mjcf`, `robot.urdf`, `loops.json`, `export/motion.bvh`, `export/motion.glb`, `export/joint_angles.csv` | step 3 | simulation models and the motion of the fitted graph (the glTF plays one looped cycle with the root in place) |
 | `export/body.obj` | step 1 | the body segments in the rest pose, one group per link |
 | `signatures.json` | step 3 | foot paths and joint profiles in the library's signature format |
-| `shell.json`, `shell.glb` | shell | concept covers bound to link ids, explode vectors (view only) |
+| `shell.json`, `shell.glb` | shell | concept shell parts bound to link ids, their kit part, clearance record, explode vectors (view only) |
 | `report.md`, `report.json`, `reports/` | every step | gates, residuals, thresholds, research-only components used |
 | `runs/<id>.json` | runner | parameters, seeds, versions, timings, status |
 
@@ -163,7 +163,34 @@ are exported as none.
 and contacts off, because this is a kinematic check), URDF with continuous joints (checked in Pinocchio),
 BVH, GLB, and motion signatures computed with the library's own functions.
 
-## 9. Showcase
+## 9. Concept shell
+
+The shell is assembled from the parts of a small kit (`biomimicry/shell/kit/`), so that it shows the
+kinematic model instead of hiding it. The subject config says which part dresses what (`shell_kit`).
+
+| Part | Driven by | Shows |
+|---|---|---|
+| Hinge housing | joint position and fitted axis | a cylinder on the axis, an end cap and an axis mark; on the side of a limb it sits outboard |
+| Gimbal housing | both fitted axes | two nested rings, one about each axis |
+| Link cover | bone length and segment radius | two half-shell plates with a seam, tapered |
+| Actuator | hinge axis | a motor-sized cylinder beside the housing: a placeholder |
+| Trunk module | trunk length, limb mounts, trunk depth | a chassis in three sections with panel lines, a sensor bar at the head end |
+| Chain segments | neck and tail bones | repeated small housings on a spine |
+| Head module, foot pad | head bone; end effector | a nose cone with a sensor bar; a pad under each foot |
+
+**Clearance by construction.** Covers are first cut back from each joint by the largest bend the fitted
+motion shows there. Every part is then wrapped in a solid that contains it (a capsule, or a box for the
+chassis) and the solids are carried through the whole cycle. Where two solids that are not built to meet
+come closer than a clearance (0.4 % of body length), both are shrunk, down to a floor (40 % of nominal for
+covers and chassis, 45 % for housings). What still touches is an exception: written to `shell.json` with
+the phase, reported by the `interpenetration` gate, highlighted in the viewer. Because each solid contains
+its part, no exception means the parts do not interpenetrate; the reverse does not hold (a listed exception
+may be only the rounded end of a capsule). Parts built to meet are not judged against each other: a link
+and its parent, a housing and the links it joins, the chassis and what is mounted on it.
+
+The shell carries no mass and no collision role and is not a design for manufacture.
+
+## 10. Showcase
 
 One offline HTML file per project. It shows three stages (geometry, motion, kinematics) under a persistent
 concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it keeps:
@@ -174,11 +201,11 @@ concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it ke
   its axes; an ambiguous joint offers its alternative model in a menu;
 - a scale bar and the target robot size are always visible; each link shows the share of its quantities
   that are observed or measured;
-- covers have status `concept`: no mass, no collision role. They are cut back where neighbouring links
-  sweep, and overlaps that remain are highlighted, not hidden;
+- shell parts have status `concept`: no mass, no collision role. They are sized inside the clearance the
+  fitted motion leaves, and parts that still touch are highlighted, not hidden;
 - the page makes no network request, and nothing done in it changes the project.
 
-## 10. Command line
+## 11. Command line
 
 ```text
 jy-bio init <project> --media <folder> [--set <id>] [--subject quadruped]

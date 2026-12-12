@@ -14,6 +14,19 @@
           "title": "Confidence",
           "type": "number"
         },
+        "effector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "End effector it sits under, for foot pads",
+          "title": "Effector"
+        },
         "explode": {
           "description": "View-only offset direction times distance, link frame",
           "items": {
@@ -26,12 +39,31 @@
           "title": "Id",
           "type": "string"
         },
+        "joint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Joint it is built on, for housings and actuators",
+          "title": "Joint"
+        },
         "kind": {
           "enum": [
             "head",
             "trunk",
             "limb",
-            "joint_cap"
+            "segment",
+            "housing",
+            "gimbal",
+            "axis_mark",
+            "actuator",
+            "sensor",
+            "foot_pad"
           ],
           "title": "Kind",
           "type": "string"
@@ -58,9 +90,26 @@
           "title": "Overlaps",
           "type": "array"
         },
+        "part": {
+          "description": "Kit part that made it (biomimicry.shell.kit)",
+          "title": "Part",
+          "type": "string"
+        },
         "provenance": {
           "$ref": "#/$defs/Provenance",
           "default": "designed"
+        },
+        "scale": {
+          "default": 1.0,
+          "description": "Share of its nominal size left after fitting it into the clearance",
+          "title": "Scale",
+          "type": "number"
+        },
+        "stage": {
+          "default": 1,
+          "description": "Explode stage: 1 covers, 2 housings",
+          "title": "Stage",
+          "type": "integer"
         },
         "status": {
           "const": "concept",
@@ -80,6 +129,7 @@
         "id",
         "link",
         "kind",
+        "part",
         "node",
         "explode"
       ],
@@ -147,6 +197,19 @@
   "$id": "https://junkyard-robotics.github.io/biomimicry/schemas/shell.schema.json",
   "additionalProperties": false,
   "properties": {
+    "clearance_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Clearance asked between parts that are not joined",
+      "title": "Clearance M"
+    },
     "covers": {
       "items": {
         "$ref": "#/$defs/Cover"
@@ -162,12 +225,26 @@
       "type": "string"
     },
     "overlap_pairs": {
+      "description": "Exceptions: parts that still touch, with the phase",
       "items": {
         "additionalProperties": true,
         "type": "object"
       },
       "title": "Overlap Pairs",
       "type": "array"
+    },
+    "smallest_gap_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Smallest gap left over the cycle; negative when parts touch",
+      "title": "Smallest Gap M"
     },
     "status": {
       "const": "concept",

@@ -363,7 +363,30 @@ class Signatures(Model):
 class Cover(Model):
     id: str
     link: str
-    kind: Literal["head", "trunk", "limb", "joint_cap"]
+    kind: Literal[
+        "head",
+        "trunk",
+        "limb",
+        "segment",
+        "housing",
+        "gimbal",
+        "axis_mark",
+        "actuator",
+        "sensor",
+        "foot_pad",
+    ]
+    part: str = Field(description="Kit part that made it (biomimicry.shell.kit)")
+    joint: str | None = Field(
+        default=None, description="Joint it is built on, for housings and actuators"
+    )
+    effector: str | None = Field(
+        default=None, description="End effector it sits under, for foot pads"
+    )
+    stage: int = Field(default=1, description="Explode stage: 1 covers, 2 housings")
+    scale: float = Field(
+        default=1.0,
+        description="Share of its nominal size left after fitting it into the clearance",
+    )
     node: str = Field(description="Mesh node in shell.glb")
     status: Literal["concept"] = "concept"
     mass_role: Literal["none"] = "none"
@@ -382,7 +405,15 @@ class Shell(Model):
     status: Literal["concept"] = "concept"
     note: str
     covers: list[Cover]
-    overlap_pairs: list[dict[str, Any]] = Field(default_factory=list)
+    clearance_m: float | None = Field(
+        default=None, description="Clearance asked between parts that are not joined"
+    )
+    smallest_gap_m: float | None = Field(
+        default=None, description="Smallest gap left over the cycle; negative when parts touch"
+    )
+    overlap_pairs: list[dict[str, Any]] = Field(
+        default_factory=list, description="Exceptions: parts that still touch, with the phase"
+    )
 
 
 # --- report.json / runs -----------------------------------------------------------------------

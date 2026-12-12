@@ -42,6 +42,7 @@ Thresholds live in `src/biomimicry/verify/thresholds.yaml`, one set for every ex
 | Bone-length stability; foot slip | all | variation under 1 % (blocking); slip under 3 % of leg length | stability yes, slip as before |
 | Combined rotation of two-axis joints | synthetic | 3 degrees (B), 4 (C), 5 (A), root mean square | yes |
 | Joint types unchanged under input noise; axis movement under noise | all | no joint changes type in 20 perturbed runs; axes within three times their reported spread | types yes, axes no |
+| Shell interpenetration over the cycle | all | no two shell parts that are not joined touch; each exception listed with its phase | per project (`params.shell.interpenetration_blocking`) |
 | Reprojection of the fitted model | each view | median under 3 % of body length | no |
 | Scale | when a hand measurement exists | within 5 % | no |
 | Cross-view consistency | multi-view | bone-length disagreement under 15 % per view, else the view is down-weighted | no |

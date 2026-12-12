@@ -35,7 +35,7 @@ own code needs a recorded reason (`docs/decisions/reuse.md`). Sizes are non-blan
 | Parametric meshes | `export/mesh.py` | 88 | own | keep; used by the shell kit |
 | Motion signatures | `export/signatures.py` | 53 | reused: Junkyard library | keep |
 | Synthetic subject, renderer | `synth/` | 560 | own; rendering reused: three.js, Chromium, ffmpeg | keep |
-| Capsule shell | `steps/shell.py` | 260 | own | **removed**, replaced by the shell kit |
+| Shell step: placing kit parts, clearance | `steps/shell.py`, `shell/` | see files | own (designed parts; nothing to reuse) | the capsule generator of v1 is removed |
 | Showcase builder, checks, contact sheet, film | `viewer/*.py` | 605 | own; three.js, Playwright, ffmpeg reused | rebuilt on the conventions of Teardown |
 | Showcase page | `viewer/app.js`, `app.css`, `template.html` | see file | own on three.js | rebuilt |
 | Privacy check | `privacy.py` | 74 | own | keep |

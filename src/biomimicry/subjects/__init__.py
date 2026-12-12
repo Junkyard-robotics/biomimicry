@@ -52,6 +52,8 @@ class Subject:
     defaults: dict[str, Any] = field(default_factory=dict)
     absent: tuple[str, ...] = ()
     clips: dict[str, Any] = field(default_factory=dict)
+    shell_kit: dict[str, Any] = field(default_factory=dict)
+    benchmark: dict[str, Any] = field(default_factory=dict)
     clips_shoulder_height_fraction: float = 1.0
 
     # -- structure ---------------------------------------------------------------------
@@ -202,6 +204,8 @@ def load_subject(subject_class: str) -> Subject:
         default_scale_m=float(d["default_scale_m"]),
         defaults=d.get("defaults") or {},
         clips=(d.get("clips") or {}).get("thresholds", {}),
+        shell_kit=d.get("shell_kit") or {},
+        benchmark=d.get("benchmark") or {},
         clips_shoulder_height_fraction=(d.get("clips") or {}).get("shoulder_height_fraction", 1.0),
     )
 
