@@ -31,6 +31,10 @@ class ProjectFile(Model):
 class MediaRights(Model):
     owner: str | None = None
     licence: str | None = None
+    consent: str | None = Field(
+        default=None,
+        description="Statement of the person visible in the footage agreeing to appear in published clips",
+    )
 
 
 class Requirements(Model):
@@ -42,6 +46,10 @@ class Requirements(Model):
     )
     known_dimensions: dict[str, Q] = Field(
         default_factory=dict, description="Dimensions of the subject, by hand or declared"
+    )
+    standing_landmarks: dict[str, Q] = Field(
+        default_factory=dict,
+        description="Landmarks of the subject standing, side on: [forward_m, height_m] each, from one source",
     )
     mass_kg: Q | None = None
     # Design targets recorded before step 1. Steps 1 to 3 do not use them; they are kept for the
@@ -166,6 +174,13 @@ class SkeletonLink(Model):
     radius_m: Q | None = None
 
 
+class SkeletonSegment(Model):
+    id: str
+    link: str = Field(description="Link this bar is rigid with")
+    between: list[str] = Field(description="The two keypoints it joins")
+    length_m: Q
+
+
 class TopologyAlternative(Model):
     id: str
     description: str
@@ -184,6 +199,12 @@ class Skeleton(Model):
     joints: list[SkeletonJoint]
     links: list[SkeletonLink]
     absent: list[str] = Field(default_factory=list)
+    segments: list[SkeletonSegment] = Field(
+        default_factory=list, description="Rigid bars inside a link (shoulder blade, pelvis, spine)"
+    )
+    rest_source: str | None = Field(
+        default=None, description="Where the standing pose comes from when it was measured"
+    )
     symmetry: list[dict[str, Any]] = Field(default_factory=list)
     alternatives: list[TopologyAlternative] = Field(default_factory=list)
 
@@ -215,6 +236,11 @@ class MotionMeta(Model):
     views: list[ViewTiming]
     ik_residual_m: Q
     has_time_series: bool
+    not_observed: list[str] = Field(
+        default_factory=list,
+        description="Links held in the standing pose: not fitted, not animated",
+    )
+    not_observed_reasons: dict[str, str] = Field(default_factory=dict)
 
 
 class FootGait(Model):
@@ -247,6 +273,9 @@ class Coordinate(Model):
     confidence: float
     provenance: Provenance
     axis_spread_deg: float | None = None
+    neutral_deg: float | None = Field(
+        default=None, description="Angle held when the joint is not observed"
+    )
 
 
 class Candidate(Model):
@@ -279,6 +308,10 @@ class GraphJoint(Model):
     reason: str
     candidates: list[Candidate]
     ambiguous: bool
+    observed: bool = Field(
+        default=True, description="False: not fitted and not animated, held in the standing pose"
+    )
+    observed_note: str | None = None
 
 
 class GraphLink(Model):

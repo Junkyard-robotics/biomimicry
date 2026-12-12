@@ -1,5 +1,9 @@
 # Review pack (v1.1)
 
+> State of v1.1 as reviewed. The rework of 12 December 2026 changed the dog (photo skeleton, new footage),
+> removed the shell from the pages and added the look-before-publishing rule: see `docs/diagnosis_v1_1.md`,
+> `docs/ab_dog.md` and `docs/BLOCKED.md`, section 1. The images below show the pages as they were.
+
 For the review session. Numbers come from `make e2e-check` on 12 December 2026 (`build/e2e/*/report.json`)
 and from `docs/bakeoff.md`. All values are estimated, fitted or computed, except the hand measurements of
 the dog, which are tagged `measured`.

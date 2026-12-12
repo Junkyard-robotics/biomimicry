@@ -123,6 +123,10 @@ def run(ctx: Ctx) -> None:
                                 "complete_cycles": len(stack), "periodicity": round(representative.periodicity, 3)}  # fmt: skip
         arrays = {}
         if cv.passes:
+            for (
+                item
+            ) in measured:  # the phase of every frame of every pass that has a complete cycle
+                arrays[f"pass_phase__{files.index(item[4])}"] = item[0].phase
             ctx.numbers[cv.view].update(passes=details, used_measured_scale=metric)
             arrays = {"file": np.array(file), "keypoints": np.array(path),
                       "clip_period_s": np.array(representative.period_frames / fps)}  # fmt: skip

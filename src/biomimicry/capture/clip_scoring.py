@@ -38,6 +38,12 @@ class Thresholds:
     foreground_threshold: int = 22
     privacy_padding: float = 0.15
     relaxation: float = 0.05
+    preferred_cycles: int = 3  # passes with fewer are kept only when a side has too few, and marked
+    passes_per_side: int = 3
+    short_min_cycles: int = (
+        0  # last resort: in-frame fragments, cycles counted later from keypoints
+    )
+    short_end_trim_s: float = 0.1
 
 
 @dataclass
@@ -301,6 +307,8 @@ def score(p: Pass, features, track, smooth, people, fps, cfg: Thresholds, should
     p.scores.update(
         duration_s=(b - a) / fps,
         period_s=period,
+        period_from=None,
+        box_length_px=float(np.median(wh[:, 0])),
         periodicity=repeat,
         estimated_cycles=cycles,
         full_cycles=int(cycles),
@@ -325,13 +333,16 @@ def rejection(p: Pass, cfg: Thresholds) -> list[str]:
     bad = list(p.reasons)
     if bad:
         return bad
-    if s["full_cycles"] < cfg.min_cycles or s["periodicity"] < cfg.min_periodicity:
-        bad.append("fewer than two supported gait cycles")
+    own = s.get("period_from") is None  # a period taken from other passes has no repeat score
+    if cfg.min_cycles > 0 and (
+        s["full_cycles"] < cfg.min_cycles or (own and s["periodicity"] < cfg.min_periodicity)
+    ):
+        bad.append(f"fewer than {cfg.min_cycles} supported gait cycle(s)")
     for name, limit, label in [
         ("height_change", cfg.max_height_change, "box-height change"),
         ("length_change", cfg.max_length_change, "apparent body-length change"),
         ("occlusion", cfg.max_occlusion, "lower-body occlusion"),
     ]:
-        if s[name] >= limit:
+        if s[name] >= limit and not (name != "occlusion" and s.get("straightness_reviewed")):
             bad.append(f"{label} at or above {limit:.0%}")
     return bad

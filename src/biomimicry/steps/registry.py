@@ -37,7 +37,7 @@ BUILT = [
         ["s0", "s2c", "s1", "s2d"],
         ["kinematics", "motion", "cycle"],
     ),
-    ("shell", "shell", "Concept shell", ["s1", "s2d", "s3"], ["shell"]),
+    ("shell", "shell", "Robot shell (later stage, empty)", ["s1", "s2d", "s3"], ["shell"]),
 ]
 FUTURE = [
     ("s4", "Mechanism selection and motor-count reduction"),

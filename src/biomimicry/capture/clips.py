@@ -103,11 +103,35 @@ def analyze(video: Video, cfg: Thresholds, cache: Path, shoulder, progress, revi
                 i += 1
         if i != len(pending):
             raise ProjectError(f"{video.path.name}: incomplete frame analysis")
+    # A pass shorter than two strides cannot show its own repeat. Its period then comes from the
+    # stride of the passes that do (in body lengths) and its own speed, and is marked as such.
+    scored = [p for p in pending if "duration_s" in p.scores]
+    strides = [
+        p.scores["median_speed_px_s"] * p.scores["period_s"] / p.scores["box_length_px"]
+        for p in scored
+        if np.isfinite(p.scores["period_s"]) and p.scores["periodicity"] >= cfg.min_periodicity
+    ]
+    if strides and cfg.min_cycles < 2 and cfg.short_min_cycles > 0:
+        stride = float(np.median(strides))
+        for p in scored:
+            s = p.scores
+            if np.isfinite(s["period_s"]) and s["periodicity"] >= cfg.min_periodicity:
+                continue
+            s["period_s"] = stride * s["box_length_px"] / s["median_speed_px_s"]
+            s["period_from"] = "stride of the longer passes and the speed of this pass"
+            s["estimated_cycles"] = s["duration_s"] / s["period_s"]
+            s["full_cycles"] = int(s["estimated_cycles"])
     for start, end, reason in review.get("reject", []):
         for p in candidates:
             if min(p.trim_end, end) > max(p.trim_start, start):
                 p.reasons.append(reason)
 
+    # A person who looked at the pass can vouch for a straight walk when a silhouette proxy is at
+    # its limit (a swinging tail reads as a change of body length). Occlusion is never waived.
+    for start, end, note in review.get("accept", []):
+        for p in candidates:
+            if min(p.trim_end, end) > max(p.trim_start, start) and "duration_s" in p.scores:
+                p.scores["straightness_reviewed"] = note
     previews = []
     w, h = video.size
     margin = np.array([w, h]) * cfg.margin
@@ -225,6 +249,7 @@ def export(
     people,
     cfg: Thresholds,
     review_note: str | None = None,
+    consent: bool = False,
 ) -> None:
     a, b = p.trim_start, p.trim_end
     targets = np.rint(np.linspace(a, b - 1, 8)).astype(int)
@@ -236,9 +261,12 @@ def export(
         assert private.stdin is not None and public.stdin is not None
         for i, frame in enumerate(frames(video, (a, b)), a):
             masked = mask_people(frame, people[i], cfg.privacy_padding)
+            # With the consent of the person shown, the published file is the frame as filmed; the
+            # person boxes stay in the sidecar and are masked on the copy a detector reads.
             private.stdin.write(frame.tobytes())
-            public.stdin.write(masked.tobytes())
-            cells.extend(sheet_cell(masked, track[i, :4], i) for target in targets if i == target)
+            public.stdin.write((frame if consent else masked).tobytes())
+            shown = frame if consent else masked
+            cells.extend(sheet_cell(shown, track[i, :4], i) for target in targets if i == target)
             count += 1
         for process in (private, public):
             assert process.stdin is not None
@@ -251,7 +279,9 @@ def export(
     stem = Path(p.filename).stem
     if not cv2.imwrite(str(path / "contact_sheets" / f"{stem}.jpg"), sheet):
         raise ProjectError(f"could not write contact sheet for {p.filename}")
-    p.scores["privacy_suppressed_frames"] = sum(not boxes for boxes in people[a:b])
+    p.scores["privacy_suppressed_frames"] = (
+        0 if consent else sum(not boxes for boxes in people[a:b])
+    )
     io.write_json(
         path / "sidecars" / f"{stem}.json",
         {
@@ -276,6 +306,7 @@ def export(
             },
             "rank": p.rank,
             "scores": p.scores,
+            "published": "as filmed, with consent" if consent else "person boxes masked",
             **({"capture_eligible": False, "review_note": review_note} if review_note else {}),
             "scale_method": "measured shoulder height / estimated withers height in pixels"
             if p.scores["metres_per_pixel"] is not None
@@ -284,8 +315,27 @@ def export(
     )
 
 
-def report(path, results, counts, changes, missing):
+def report(path, results, counts, changes, missing, cfg, short_passes):
     lines = ["# Walking clip report", "", *[f"- {s}: {counts[s]} kept" for s in SIDES], ""]
+    kept_all = [p for _, cands, _, _, _ in results.values() for p in cands if p.rank]
+    for side in SIDES:
+        total = sum(p.scores["estimated_cycles"] for p in kept_all if p.side == side)
+        full = sum(p.scores["full_cycles"] for p in kept_all if p.side == side)
+        lines.append(
+            f"- {side}: {full} full cycles in the kept passes ({total:.1f} estimated in all)"
+        )
+    lines.append("")
+    if short_passes:
+        lines.extend(
+            [
+                f"**Short passes.** With the standard rules (at least {cfg.preferred_cycles} cycles, or 2 when a side has too "
+                f"few, {Thresholds.end_trim_s:g} s dropped at each end) fewer than {cfg.passes_per_side} passes per side "
+                "qualified. The subject crosses the frame in about one stride, so every steady in-frame stretch is "
+                f"kept as a fragment, with {cfg.end_trim_s:g} s dropped at each end, and marked. A fragment is too short to "
+                "show its own repeat in the silhouette: its cycles are counted later, from the keypoints.",
+                "",
+            ]
+        )
     if min(counts[s] for s in SIDES) < 3:
         lines.extend(
             [
@@ -321,7 +371,7 @@ def report(path, results, counts, changes, missing):
                 f"{p.start}–{p.end}",
                 f"{p.trim_start}–{p.trim_end}" if s else "—",
                 p.side,
-                "Kept" if p.rank else "; ".join(p.reasons),
+                f"Cut ({s['cycle_class']})" if p.rank else "; ".join(p.reasons),
                 str(p.rank or "—"),
                 *[
                     f"{s[k]:.2f}" if k in s else "—"
@@ -387,8 +437,8 @@ def report(path, results, counts, changes, missing):
 def ranking(p: Pass) -> float:
     s = p.scores
     return (
-        s["estimated_cycles"]
-        * s["periodicity"]
+        max(s["estimated_cycles"], s["duration_s"])
+        * max(s["periodicity"], 0.05)
         * s["speed_steadiness"]
         * s["detection_confidence"]
         * (1 - s["occlusion"])
@@ -472,32 +522,51 @@ def prepare(
         if sources_path.exists()
         else {"schema_version": "1.0", "sources": []}
     )
-    results = {}
+    videos = {}
     for source in raw:
         setting = config.get(source.name, {})
         sequence = setting.get("sequence") or re.sub(r"[^a-zA-Z0-9_-]+", "_", source.stem).strip(
             "_"
         )
-        if not re.fullmatch(r"[a-zA-Z0-9_-]+", sequence) or sequence in results:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", sequence) or sequence in videos:
             raise ProjectError(f"duplicate or invalid sequence name {sequence!r} for {source.name}")
         dest = media / "raw" / (sequence + source.suffix.lower())
         source_copy(source, dest)
         rotate = setting.get("rotation_ccw")
         if rotate is not None and rotate % 90:
             raise ProjectError(f"{sequence}: rotation must be a multiple of 90 degrees")
-        video = probe(dest, rotate)
-        progress(f"Analyzing {sequence} at {float(video.fps):g} fps")
-        results[sequence] = (
-            video,
-            *analyze(
+        videos[sequence] = probe(dest, rotate)
+
+    def analyse_all(settings: Thresholds) -> dict:
+        out = {}
+        for sequence, video in videos.items():
+            progress(f"Analyzing {sequence} at {float(video.fps):g} fps")
+            out[sequence] = (
                 video,
-                cfg,
-                media / ".clip-cache",
-                scale,
-                progress,
-                reviews.get(sequence, {}),
-            ),
+                *analyze(
+                    video,
+                    settings,
+                    media / ".clip-cache",
+                    scale,
+                    progress,
+                    reviews.get(sequence, {}),
+                ),
+            )
+        return out
+
+    def qualifying(found: dict, settings: Thresholds) -> int:
+        passes = [p for _, cands, _, _, _ in found.values() for p in cands]
+        return min(
+            sum(p.side == side and not rejection(p, settings) for p in passes) for side in SIDES
         )
+
+    results = analyse_all(cfg)
+    short_passes = False
+    if qualifying(results, cfg) < cfg.passes_per_side and cfg.short_min_cycles < cfg.min_cycles:
+        short = replace(cfg, min_cycles=cfg.short_min_cycles, end_trim_s=cfg.short_end_trim_s)
+        again = analyse_all(short)
+        if qualifying(again, short) > qualifying(results, cfg):
+            results, cfg, short_passes = again, short, True
 
     candidates = [p for _, passes, _, _, _ in results.values() for p in passes]
     strict = cfg
@@ -508,6 +577,14 @@ def prepare(
         p.reasons = rejection(p, cfg)
         if not p.reasons:
             p.scores["ranking_score"] = ranking(p)
+            n = p.scores["full_cycles"]
+            p.scores["cycle_class"] = (
+                "full"
+                if n >= cfg.preferred_cycles
+                else f"marked: {n} full cycles only"
+                if n
+                else "marked: fragment, cycles counted from the keypoints"
+            )
     for side in SIDES:
         kept = sorted(
             [p for p in candidates if p.side == side and not p.reasons],
@@ -523,15 +600,31 @@ def prepare(
         for p, note in previews:
             p.filename = f"{sequence}_review_{p.start}-{p.end}_{p.side}.mp4"
             progress(f"Exporting reviewed excerpt {p.filename}")
-            export(video, p, staging / "review", track, people, cfg, review_note=note)
+            export(
+                video,
+                p,
+                staging / "review",
+                track,
+                people,
+                cfg,
+                review_note=note,
+                consent=bool(rights.consent),
+            )
             preview_count += 1
 
         for i, p in enumerate(passes, 1):
             if p.rank is None:
                 continue
+            if not p.scores["full_cycles"] and p.scores["duration_s"] < 2 * cfg.period_s[0]:
+                # shorter than two of the shortest strides: it cannot hold one complete cycle
+                # between two touchdowns, so it is reported and not cut
+                p.reasons = ["steady and in frame, but too short to hold a complete gait cycle"]
+                counts[p.side] -= 1
+                p.rank = None
+                continue
             p.filename = f"{sequence}_pass{i:02d}_{p.side}.mp4"
             progress(f"Exporting {p.filename}")
-            export(video, p, staging, track, people, cfg)
+            export(video, p, staging, track, people, cfg, consent=bool(rights.consent))
             prefix = media.relative_to(base)
             stem = Path(p.filename).stem
             generated.append(
@@ -541,16 +634,20 @@ def prepare(
                     "owner": rights.owner,
                     "licence": rights.licence,
                     "origin": "filmed",
+                    "capture_set": info.get("primary"),
                     "fps": float(video.fps),
                     "sidecar": str(prefix / "sidecars" / f"{stem}.json"),
                     "public_safe": True,
+                    "consent": rights.consent,
+                    "notes": f"Walking pass, frames {p.trim_start} to {p.trim_end} of {sequence}; "
+                    f"{p.scores['cycle_class']}.",
                 }
             )
     previous = [s for s in old["sources"] if s.get("sidecar") and s.get("public_safe")]
     old["sources"] = [s for s in old["sources"] if s not in previous] + generated
     Sources.model_validate(old)
     io.write_yaml(staging / "sources.yaml", old)
-    report(staging / "clips_report.md", results, counts, changes, missing)
+    report(staging / "clips_report.md", results, counts, changes, missing, cfg, short_passes)
     if changes:
         record_relaxation(root, changes)
 

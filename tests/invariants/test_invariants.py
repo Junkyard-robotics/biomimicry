@@ -81,7 +81,7 @@ def test_v2_rendered_sources_make_everything_synthetic(project_a, project_c):
         kinds = {node["provenance"] for path, node in quantities(project)}
         assert kinds <= {"synthetic", "designed"}, kinds
         covers = json.loads((project / "shell.json").read_text())["covers"]
-        assert {c["provenance"] for c in covers} == {"designed"}
+        assert covers == [], "the shell layer is kept empty"
 
 
 def test_v3_edit_invalidates_dependants_and_stale_files_are_refused(project_a):
@@ -176,7 +176,7 @@ def test_v7_same_inputs_give_identical_bytes(project_a, tmp_path):
     from tests_support import build
 
     again = build(tmp_path, "synth_dog", "a")
-    names = [*JSON_FILES, "motion.npz", "kinematics.npz", "body.glb", "shell.glb", "robot.mjcf", "robot.urdf",
+    names = [*JSON_FILES, "motion.npz", "kinematics.npz", "body.glb", "robot.mjcf", "robot.urdf",
              "export/motion.bvh", "loops.json", "keypoints/side_left.npz", "fused.npz"]  # fmt: skip
     for name in names:
         assert (project_a / name).read_bytes() == (again / name).read_bytes(), (

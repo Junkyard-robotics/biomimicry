@@ -1,0 +1,56 @@
+# Landmarks marked on the standing photo of 12 December 2026 (pixels, x right, y down), by the keypoint
+# detector where it gives the point and corrected by eye; skeleton points are set inside the coat.
+# The photo itself is not in the repository; the annotated copy next to this file is cropped to the dog.
+schema_version: '1.0'
+photo: standing photo with a banded measuring tape, 1600 x 1200
+image_size: [1600, 1200]
+publish_crop_px: [0, 150, 1010, 1110]
+scale:                       # the 10 cm and 50 cm band edges of the tape, and where its zero meets the floor
+  marks_px: [[858, 949.3], [867, 514.0]]
+  length_m: 0.40
+  ground_px: [856, 1058]
+camera:
+  horizon_row_px: {value: 500, range: [430, 580]}   # the back is seen edge-on, the floor from above
+  focal_px: {value: 1140, range: [950, 1400]}       # assumed phone main camera
+  landmark_error_px: 12                             # how well a joint centre can be placed under the coat
+ground_line: [hind_paw_contact, front_paw_contact]   # the two near paws
+landmarks:
+  withers: [615, 420]
+  shoulder_joint: [682, 598]
+  elbow: [597, 742]
+  wrist: [618, 940]
+  front_paw_contact: [668, 1052]
+  hip_joint: [145, 548]
+  knee: [228, 700]
+  hock: [97, 853]
+  hind_paw_contact: [130, 997]
+  front_of_chest: [722, 615]
+  back_of_rump: [88, 600]
+  tail_base: [102, 516]
+  base_of_skull: [765, 305]
+  nose: [1000, 387]
+segments:
+  shoulder_blade: [withers, shoulder_joint]
+  upper_arm: [shoulder_joint, elbow]
+  forearm: [elbow, wrist]
+  fore_foot: [wrist, front_paw_contact]
+  pelvis: [tail_base, hip_joint]
+  thigh: [hip_joint, knee]
+  shank: [knee, hock]
+  hind_foot: [hock, hind_paw_contact]
+  neck: [withers, base_of_skull]
+  head: [base_of_skull, nose]
+  back: [withers, tail_base]
+horizontal:
+  body_length: [front_of_chest, back_of_rump]
+  shoulder_to_hip: [shoulder_joint, hip_joint]
+heights:
+  withers: withers
+  shoulder_joint: shoulder_joint
+  elbow: elbow
+  wrist: wrist
+  hip_joint: hip_joint
+  knee: knee
+  hock: hock
+  tail_base: tail_base
+  base_of_skull: base_of_skull

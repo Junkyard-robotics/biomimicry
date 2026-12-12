@@ -146,6 +146,19 @@
           "title": "Id",
           "type": "string"
         },
+        "neutral_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Angle held when the joint is not observed",
+          "title": "Neutral Deg"
+        },
         "observed_range_deg": {
           "description": "Lowest and highest angle seen",
           "items": {
@@ -229,6 +242,24 @@
           ],
           "description": "Score gap to the runner-up",
           "title": "Margin"
+        },
+        "observed": {
+          "default": true,
+          "description": "False: not fitted and not animated, held in the standing pose",
+          "title": "Observed",
+          "type": "boolean"
+        },
+        "observed_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed Note"
         },
         "origin_m": {
           "description": "Position in the parent link frame, rest pose",

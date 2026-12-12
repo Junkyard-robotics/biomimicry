@@ -1,16 +1,16 @@
 schema_version: '1.0'
 name: dog
 title: Dog walking (flagship, filmed)
-description: 'A dog filmed walking past a hand-held phone, left side to the camera: three short passes of the same
-  walk, pooled.'
-subject_class: quadruped
+description: 'Work in progress. A dog filmed crossing in front of a fixed phone at floor level, both sides: one
+  walking pass and four fragments shorter than a stride. The skeleton comes from a standing photo with a tape.'
+subject_class: quadruped_landmarks
 detector: auto
 primary: a
 capture_sets:
 - id: a
   mode: A
   calibration: null
-  title: One side, three walking passes pooled
+  title: Both sides, short passes pooled
 clip_inputs:
   WhatsApp Video 2026-12-11 at 3.08.07 PM.mp4:
     sequence: sequence_1
@@ -18,6 +18,11 @@ clip_inputs:
   WhatsApp Video 2026-12-11 at 3.08.12 PM.mp4:
     sequence: sequence_2
   sequence_1.mp4:
+    rotation_ccw: 90
+  WhatsApp Video 2026-12-12 at 10.01.40 AM.mp4:
+    sequence: sequence_3
+    rotation_ccw: 90
+  sequence_3.mp4:
     rotation_ccw: 90
 clip_reviews:
   sequence_1:
@@ -34,15 +39,24 @@ clip_reviews:
       - 5155
       - 5222
       note: Forward profile with clear paw movement through the middle of the pass.
+  sequence_3:
+    accept:
+    - - 316
+      - 399
+      - 'Visual review: straight walk parallel to the camera, nobody in front of the dog; the 10.5% body-length
+        change of the silhouette is the swinging tail'
   sequence_2:
     previews:
     - frames:
       - 155
       - 190
       note: Short portrait excerpt with a forward profile and clear footfalls.
-params:               # the flagship holds itself to stricter gates: six pooled cycles, no shell part touching
+params:
   cycle:
-    min_cycles: 6
-  shell:
-    interpenetration_blocking: true
+    min_cycles: 6            # the flagship asks for six pooled cycles per side
+  kinematics:
+    type_cycles: 6           # the data may replace an anatomical joint type only from six pooled cycles
+  motion:
+    not_observed: [neck, head, tail]   # held in the standing pose, drawn ghosted
+    smooth_cost: 0.05
 status: ready

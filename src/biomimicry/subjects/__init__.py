@@ -56,6 +56,13 @@ class Subject:
     benchmark: dict[str, Any] = field(default_factory=dict)
     link_dimensions: dict[str, str] = field(default_factory=dict)  # link id -> hand-measured length
     clips_shoulder_height_fraction: float = 1.0
+    landmarks: dict[str, tuple[str, ...]] = field(
+        default_factory=dict
+    )  # photo landmark -> keypoints
+    segments: tuple[
+        dict[str, Any], ...
+    ] = ()  # rigid bars inside a link, between two of its keypoints
+    standing_gate: tuple[str, ...] = ()
 
     # -- structure ---------------------------------------------------------------------
     @property
@@ -109,6 +116,25 @@ class Subject:
         a = np.mean([p[k] for k in self.reference[0]], axis=0)
         b = np.mean([p[k] for k in self.reference[1]], axis=0)
         return float(np.linalg.norm(a - b))
+
+    def standing_pose(self, landmarks: dict[str, Any]) -> dict[str, np.ndarray]:
+        """Keypoints of a measured standing pose (forward, height in metres) in x forward, y left, z up.
+
+        The photo shows one side: both sides take the same sagittal position, and the half-widths the
+        photo cannot give come from the template, scaled by the measured shoulder-to-hip distance.
+        """
+        flat = {
+            k: np.asarray(landmarks[name].value, dtype=float)
+            for name, keys in self.landmarks.items()
+            if name in landmarks and landmarks[name].value is not None
+            for k in keys
+        }
+        if not all(k in flat for side in self.reference for k in side):
+            return {}
+        a = np.mean([flat[k] for k in self.reference[0]], axis=0)
+        b = np.mean([flat[k] for k in self.reference[1]], axis=0)
+        width = float(np.linalg.norm(a - b)) / self.reference_length()
+        return {k: np.array([v[0], self.rest[k][1] * width, v[1]]) for k, v in flat.items()}
 
     def reference_centre(self) -> np.ndarray:
         """Rest position of the centre the cycle is expressed around (mean of the root points)."""
@@ -166,6 +192,13 @@ class Subject:
         )
 
 
+def merged(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = merged(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 @lru_cache(maxsize=8)
 def load_subject(subject_class: str) -> Subject:
     path = HERE / f"{subject_class}.yaml"
@@ -173,6 +206,12 @@ def load_subject(subject_class: str) -> Subject:
         known = sorted(p.stem for p in HERE.glob("*.yaml"))
         raise FileNotFoundError(f"unknown subject class {subject_class!r}; known: {known}")
     d = yaml.safe_load(path.read_text())
+    if d.get("extends"):  # a variant: maps merge key by key, lists and values replace
+        d = merged(yaml.safe_load((HERE / f"{d['extends']}.yaml").read_text()), d)
+        extra = d.get("root_points_add") or []
+        for l in d["links"]:
+            if l.get("parent") is None:
+                l["points"] = [*l.get("points", []), *extra]
     links = tuple(
         Link(
             id=l["id"],
@@ -209,6 +248,9 @@ def load_subject(subject_class: str) -> Subject:
         benchmark=d.get("benchmark") or {},
         link_dimensions=d.get("link_dimensions") or {},
         clips_shoulder_height_fraction=(d.get("clips") or {}).get("shoulder_height_fraction", 1.0),
+        landmarks={k: tuple(v) for k, v in (d.get("landmarks") or {}).items()},
+        segments=tuple(d.get("segments") or ()),
+        standing_gate=tuple(d.get("standing_gate") or ()),
     )
 
 

@@ -23,7 +23,7 @@ versions of the tools that wrote it. JSON Schemas for every file are in `schemas
 | `robot.mjcf`, `robot.urdf`, `loops.json`, `export/motion.bvh`, `export/motion.glb`, `export/joint_angles.csv` | step 3 | simulation models and the motion of the fitted graph (the glTF plays one looped cycle with the root in place) |
 | `export/body.obj` | step 1 | the body segments in the rest pose, one group per link |
 | `signatures.json` | step 3 | foot paths and joint profiles in the library's signature format |
-| `shell.json`, `shell.glb` | shell | concept shell parts bound to link ids, their kit part, clearance record, explode vectors (view only) |
+| `shell.json` | shell | the shell layer, kept in the schema and empty: a robot shell is a later stage |
 | `report.md`, `report.json`, `reports/` | every step | gates, residuals, thresholds, research-only components used |
 | `runs/<id>.json` | runner | parameters, seeds, versions, timings, status |
 
@@ -167,37 +167,34 @@ are exported as none.
 and contacts off, because this is a kinematic check), URDF with continuous joints (checked in Pinocchio),
 BVH, GLB, and motion signatures computed with the library's own functions.
 
-## 9. Concept shell
+## 9. Shell layer (empty)
 
-The shell is assembled from the parts of a small kit (`biomimicry/shell/kit/`), so that it shows the
-kinematic model instead of hiding it. The subject config says which part dresses what (`shell_kit`).
-
-| Part | Driven by | Shows |
-|---|---|---|
-| Hinge housing | joint position and fitted axis | a cylinder on the axis, an end cap and an axis mark; on the side of a limb it sits outboard |
-| Gimbal housing | both fitted axes | two nested rings, one about each axis |
-| Link cover | bone length and segment radius | two half-shell plates with a seam, tapered |
-| Actuator | hinge axis | a motor-sized cylinder beside the housing: a placeholder |
-| Trunk module | trunk length, limb mounts, trunk depth | a chassis in three sections with panel lines, a sensor bar at the head end |
-| Chain segments | neck and tail bones | repeated small housings on a spine |
-| Head module, foot pad | head bone; end effector | a nose cone with a sensor bar; a pad under each foot |
-
-**Clearance by construction.** Covers are first cut back from each joint by the largest bend the fitted
-motion shows there. Every part is then wrapped in a solid that contains it (a capsule, or a box for the
-chassis) and the solids are carried through the whole cycle. Where two solids that are not built to meet
-come closer than a clearance (0.4 % of body length), both are shrunk, down to a floor (40 % of nominal for
-covers and chassis, 45 % for housings). What still touches is an exception: written to `shell.json` with
-the phase, reported by the `interpenetration` gate, highlighted in the viewer. Because each solid contains
-its part, no exception means the parts do not interpenetrate; the reverse does not hold (a listed exception
-may be only the rounded end of a capsule). Parts built to meet are not judged against each other: a link
-and its parent, a housing and the links it joins, the chassis and what is mounted on it.
-
-The shell carries no mass and no collision role and is not a design for manufacture.
+A robot shell is a later stage. Generating one from the skeleton (a kit of parts placed on the links and
+sized by clearance) is abandoned: it hid the kinematic model without adding information. The `shell` step
+still runs and writes `shell.json`, so that the schema and the step graph keep their place for a designed
+shell, but the file holds no part and there is no `shell.glb`. The kit code stays in `biomimicry/shell/`,
+unused by the pipeline.
 
 ## 10. Showcase
 
-One offline HTML file per project. It shows three stages (geometry, motion, kinematics) under a persistent
-concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it keeps:
+One offline HTML file per project. It shows three stages (geometry, motion, kinematics). At the third
+stage the drawing is the kinematic model itself:
+
+| Drawn | Read from | Rule |
+|---|---|---|
+| Bar | `kinematic_graph.json`, link `tip_m` | from the joint that carries the link to its tip, so the bar is as long as the link; the section and the milled pocket are drawing choices |
+| Trunk frame | root link `points_m` | a cross-member between each left and right mount, a spine through the midline points and the middles of the cross-members |
+| Bearing | joint coordinate `axis_child` | a short cylinder on the fitted axis; the ring carries the colour of the axis provenance; further coordinates of a joint nest inside the first; a joint without a coordinate is a bolted plate |
+| Range arc | coordinate `observed_range_deg` | the sector the child bar sweeps over the observed range (never a limit) |
+| Foot path, contact pad | fitted model and `gait.json` | the path of each foot over the cycle; the pad lights while the gait file says the foot is on the ground |
+
+The headless check `model_drawn` compares every bar length and bearing axis on the page with the file.
+
+A joint that the model file flags `observed: false` is drawn ghosted and held still at its neutral angle
+(`neutral_deg` of the coordinate when given, zero otherwise); its link, its axis marks and its range arc
+follow the same rule, and the panel and the part list say "not observed". The page never animates it.
+
+Rules the page keeps:
 
 - every number on a panel is read from the project files when the page is built; the page computes only
   forward kinematics for display;
@@ -205,21 +202,62 @@ concept shell with five modes: on, hidden, ghost, exploded, isolate. Rules it ke
   its axes; an ambiguous joint offers its alternative model in a menu;
 - a scale bar and the target robot size are always visible; each link shows the share of its quantities
   that are observed or measured;
-- shell parts have status `concept`: no mass, no collision role. They are sized inside the clearance the
-  fitted motion leaves, and parts that still touch are highlighted, not hidden;
+- the page states that the robot shell is a later stage;
 - the page makes no network request, and nothing done in it changes the project.
 
 The page follows the interface conventions of Teardown (MIT; no Teardown code is included): the 3D stage
-fills the window and square hairline panels float over it. On the left, the stage, the shell modes and a
-list of every shell part (a click selects and isolates it). On the right, live numbers: status (gates
-missed), gait, model, the selected joint or part, evidence (views, complete cycles, camera fit). At the
-bottom, the phase transport, the source videos with their keypoints and the contact and angle tracks. The
-explode slider works in three stages: covers lift off, then housings and actuators, then the skeleton shows
-inside. Foot pads light while their foot is on the ground. The tour starts when the page opens; a click, a
-wheel or a key takes over and keeps the state, the chip then offers to resume, and 25 s without input
-resumes it. The theme is light, with a dark option; the theme is a view state.
+fills the window and square hairline panels float over it. On the left, the stage, the drawing mode of the
+model (solid, ghost, hidden) and a list of every bar and bearing (a click selects and isolates it). On the
+right, live numbers: status (gates missed), gait, model, the selected joint or part, evidence (views,
+complete cycles, camera fit). At the bottom, the phase transport, the source videos with their keypoints
+and the contact and angle tracks. Lighting is a soft studio set built in the page (a key light with a
+ground shadow, and an environment for the metal rendered once from three light panels). The tour starts
+when the page opens; a click, a wheel or a key takes over and keeps the state, the chip then offers to
+resume, and 25 s without input resumes it. The theme is light, with a dark option; the theme is a view
+state.
 
-## 11. Command line
+## 11. Measured standing pose, unobserved links, and looking before publishing
+
+**Standing photo.** `jy-bio measure-photo <landmarks.yaml>` turns landmarks marked on a side photo with a
+scale into lengths and heights, and draws an annotated copy for a person to check. One photo gives one
+plane: the scale applies at the depth of the stick, and a ground-plane perspective model (assumed horizon
+row and focal length, each with a range) corrects for the part of the body that stands nearer or farther.
+Every value carries the uncertainty that follows from those ranges and from the landmark placement error.
+The values go into `requirements.yaml` as `known_dimensions` and `standing_landmarks`, provenance
+`measured`, input `photo`.
+
+**Subject variant.** `quadruped_landmarks` extends `quadruped` with the withers, the front of the chest and
+the back of the rump as trunk points, and with the shoulder blade, pelvis and spine as rigid bars of the
+trunk (`segments`). With `standing_landmarks`, step 1 takes every link length and the rest pose from the
+photo and step 2a places the shoulder and hip joints as fixed points of the trunk frame (tail base to
+withers) instead of fitting them. Blocking gate `standing_pose`: withers height, hip joint height and
+chest-to-rump length of the skeleton within 3 % of the photo.
+
+**Softer motion fit.** A stance foot is pinned only where its contact confidence reaches
+`motion.stance_min_confidence`; `motion.smooth_cost` holds the solve near a low-passed copy of itself
+(`motion.smooth_harmonics`). Step 2d reports the residual per keypoint in metres, the share of stance
+samples that were pinned, and the reprojection of the fitted model onto the detected keypoints per view.
+One view, in any capture mode, uses the single-view lift: depth comes from the template.
+
+**Not observed.** Links listed in `motion.not_observed`, and links whose tip keypoint has a mean
+confidence under `motion.observed_min_confidence`, get no weight in the fit, stay in the standing pose,
+become fixed joints in the model with `observed: false`, and are drawn ghosted. The data may replace an
+anatomical joint type only from `kinematics.type_cycles` pooled cycles.
+
+**Optional backbone.** `fusion.backbone: mocapanything` replaces the lifted cycle with the backbone's 3D
+output per pass, pulled toward the detected 2D keypoints, turned into the walking frame and pooled by gait
+phase. It is a research-only path: the backbone is non-commercial and its dog reference skeleton cannot be
+redistributed, and the report says so.
+
+**Look before publishing.** `jy-bio look <project> --with "<label>=<project or walk file>"` renders the
+walk as sticks from the side, front and top, at normal speed and four times slower, next to the source
+clip, and writes an eight-phase sheet. `examples/<name>/look.yaml` records who looked, the verdict
+(`not_worse` or `worse`) and a signature of the walk; `examples/<name>/published_walk.npz` holds the walk
+of the published page for the next comparison. The site build lists a filmed example last and labels it
+"work in progress" while it misses a blocking gate or has no current look, and withholds its page when
+the verdict is `worse`. A run that passes its gates and looks wrong is a failed run.
+
+## 12. Command line
 
 ```text
 jy-bio init <project> --media <folder> [--set <id>] [--subject quadruped]
@@ -230,6 +268,8 @@ jy-bio set <project> <path> <value>       dependants go stale
 jy-bio fk <project> [--phase p] [--angles id=deg ...]
 jy-bio ik <project> --foot <id> --target x y z [--phase p]
 jy-bio compare <project> --alt <joint>=<model>
+jy-bio look <project> [--with <label>=<project>] [--out file.mp4]
+jy-bio measure-photo <landmarks.yaml> [--photo file]
 jy-bio export <project> mjcf | urdf | bvh | glb | obj | csv | signatures
 jy-bio view <project> [--check] [--film]
 jy-bio verify <project>

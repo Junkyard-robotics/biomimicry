@@ -167,7 +167,10 @@ def run(ctx: Ctx) -> None:
     extra: dict = {}
     flags: dict[str, list[str]] = {cv.view: [] for cv in capture.views}
     pairs = [(names.index(a), names.index(b)) for _, a, b in subject.bones()]
-    if mode == "A":
+    # One view, whatever the mode it was pooled under, cannot say anything about depth: the lift
+    # keeps the template there. The multi-view refinement would be free to turn the trunk.
+    single = mode == "A" or (mode == "C" and len(views) == 1)
+    if single:
         fused = fusion.lift_single(views[0], subject, names)
         # uncertainty of the mean cycle, not the spread of single cycles
         fused.sigma = fused.sigma / np.sqrt(max(len(cycles[capture.views[0].view]["stack"]), 1))
@@ -194,9 +197,40 @@ def run(ctx: Ctx) -> None:
         fused, extra = _mode_b(ctx, capture, subject, names, K)
         unit = "m"
 
+    backbone_info = None
+    if str(p.get("backbone", "none")) != "none":
+        if mode == "B" or str(p["backbone"]) != "mocapanything":
+            raise ValueError(
+                "fusion.backbone: 'mocapanything' on uncalibrated side views, or 'none'"
+            )
+        from biomimicry.capture import backbone_cycle
+
+        XB, _, backbone_info = backbone_cycle.cycle(
+            project, capture, cycles, fused.shifts, subject, names, K, p,
+            float(ctx.params["keypoints"]["min_confidence"]), ctx.progress,
+        )  # fmt: skip
+        have = np.isfinite(XB).all((0, 2)) & np.isfinite(fused.X).all((0, 2))
+        fused.X[:, have] = XB[:, have]
+        ctx.research_only.append("mocapanything")
+        ctx.notes.append(
+            "the 3D cycle is the motion backbone's (MoCapAnything, non-commercial; its dog reference skeleton "
+            "cannot be redistributed), pulled towards the 2D keypoints; keypoints it has no stand-in for keep "
+            "the single-view lift: "
+            + (
+                ", ".join(
+                    n
+                    for n, h in zip(names, have, strict=True)
+                    if not h and np.isfinite(fused.X[:, names.index(n)]).all()
+                )
+                or "none"
+            )
+        )
+
     # -- phase zero and canonical frame from the gait itself ------------------------------
     present = np.isfinite(fused.X).all((0, 2))
-    if mode != "C":  # the same low-pass the multi-view refinement applies inside its solve
+    if (
+        mode != "C" or single
+    ):  # the same low-pass the multi-view refinement applies inside its solve
         fused.X[:, present] = rot.periodic_smooth(
             fused.X[:, present], float(p["smooth_cutoff_harmonic"])
         )
@@ -221,7 +255,7 @@ def run(ctx: Ctx) -> None:
         if present[names.index(a)] and present[names.index(b)]
     ]
     C = gaitfit.canonical_rotation(g, gaitfit.lateral_axis(fused.X, sym))
-    if mode == "A":  # one camera cannot refine the heading: keep the lateral axis of the view label
+    if single:  # one camera cannot refine the heading: keep the lateral axis of the view label
         heading = np.array([1.0, 0.0, 0.0]) - (np.array([1.0, 0.0, 0.0]) @ g.up) * g.up
         C = np.stack([rot.unit(heading), rot.unit(np.cross(g.up, heading)), g.up])
     phase = np.arange(K) / K + td
@@ -254,12 +288,12 @@ def run(ctx: Ctx) -> None:
             ).astype(np.float32)
             obs, w = fusion.shifted(view, shift)
             weight_all += w * cv.factor * fused.view_weight[i]
-            if mode == "A":
+            if single:
                 fused.bone_disagreement[i] = bone_ratio(cam, obs, w, X, pairs)
         share = float(np.sqrt(np.nanmean(fused.residual[i][present] ** 2)) / L_ref)
         residual_share[cv.view] = round(share, 4)
         az, el = view_angles(cam.R)
-        how = {"A": "nominal", "C": "refined", "B": extra.get("how", "given")}[mode]
+        how = "nominal" if single else {"C": "refined", "B": extra.get("how", "given")}[mode]
         records.append(CameraRecord(
             view=cv.view, model=cam.model, how=how, rotation=cam.R.tolist(),
             translation_m=cam.t.tolist() if cam.model == "pinhole" else None,
@@ -369,6 +403,8 @@ def run(ctx: Ctx) -> None:
         ctx.gate("period_agreement", "Period agreement between views after normalising by speed (stride ratio)", not off,
                  value=max((abs(r - 1) for r in ratios.values()), default=None), threshold=f"<= {tol}",
                  detail=f"stride ratio per view: {ratios}" + (f"; cannot be judged from {blind}" if blind else ""))  # fmt: skip
+    if backbone_info:
+        ctx.numbers["backbone"] = backbone_info
     ctx.numbers.update({"unit": unit, "reference_length": round(L_ref, 5), "touchdown_shift_cycle": round(td, 4),
                         "contributing_views": {names[j]: [capture.views[i].view for i in range(len(views)) if fused.contribution[i, j] > 0.02]
                                                for j in range(len(names)) if present[j]}})  # fmt: skip

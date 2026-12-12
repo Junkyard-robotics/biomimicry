@@ -2,20 +2,62 @@ schema_version: '1.0'
 intended_function: Walk like the filmed dog, at the size of the dog.
 motion_intent: steady walk on flat ground
 target_scale:
-  shoulder_height_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.9, note: the size of the dog}
-# Hand measurements, provenance "measured". The shoulder height sets the scale; the four limb lengths
-# replace the estimated lengths of those links and the ratios used to place the shoulder and hip; the
-# body length is compared with the estimate.
+  shoulder_height_m: {value: 0.588, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "the size of the dog: ground to withers, from the standing photo"}
+# Two sources, both provenance "measured". Source "photo": computed from the standing photo of 12 December 2026 with
+# the banded tape as scale (measurement/landmarks.yaml, annotated copy next to it); spread is the uncertainty of
+# each value. Source "tape": the owner's earlier hand measurements, kept under *_tape_m and not used. The photo
+# values build the skeleton; where the two differ by more than 10% the difference is listed in the report.
 known_dimensions:
-  shoulder_height_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.9, note: "by hand, standing"}
-  upper_arm_length_m: {value: 0.19, unit: m, provenance: measured, confidence: 0.85, note: by hand}
-  forearm_length_m: {value: 0.24, unit: m, provenance: measured, confidence: 0.85, note: by hand}
-  thigh_length_m: {value: 0.21, unit: m, provenance: measured, confidence: 0.85, note: by hand}
-  shank_length_m: {value: 0.18, unit: m, provenance: measured, confidence: 0.85, note: by hand}
-  body_length_m: {value: 0.58, unit: m, provenance: measured, confidence: 0.85, note: by hand}
+  shoulder_blade_length_m: {value: 0.178, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  upper_arm_length_m: {value: 0.16, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  forearm_length_m: {value: 0.186, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  fore_foot_length_m: {value: 0.112, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  pelvis_length_m: {value: 0.061, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  thigh_length_m: {value: 0.181, unit: m, provenance: measured, confidence: 0.8, spread: 0.017, inputs: [photo], note: "photo, joint centre to joint centre"}
+  shank_length_m: {value: 0.226, unit: m, provenance: measured, confidence: 0.8, spread: 0.018, inputs: [photo], note: "photo, joint centre to joint centre"}
+  hind_foot_length_m: {value: 0.151, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  neck_length_m: {value: 0.177, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  head_length_m: {value: 0.226, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, joint centre to joint centre"}
+  back_length_m: {value: 0.57, unit: m, provenance: measured, confidence: 0.8, spread: 0.031, inputs: [photo], note: "photo, joint centre to joint centre"}
+  chest_to_rump_length_m: {value: 0.683, unit: m, provenance: measured, confidence: 0.8, spread: 0.036, inputs: [photo], note: "front of chest to back of rump"}
+  body_length_m: {value: 0.576, unit: m, provenance: measured, confidence: 0.8, spread: 0.031, inputs: [photo], note: "shoulder joints to hip joints (the template's reference length)"}
+  shoulder_height_m: {value: 0.588, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "ground to withers"}
+  shoulder_joint_height_m: {value: 0.422, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  elbow_height_m: {value: 0.285, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  wrist_height_m: {value: 0.1, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  hip_joint_height_m: {value: 0.463, unit: m, provenance: measured, confidence: 0.8, spread: 0.018, inputs: [photo], note: "photo, above the ground"}
+  knee_height_m: {value: 0.31, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  hock_height_m: {value: 0.146, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  tail_base_height_m: {value: 0.496, unit: m, provenance: measured, confidence: 0.8, spread: 0.019, inputs: [photo], note: "photo, above the ground"}
+  base_of_skull_height_m: {value: 0.691, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
+  shoulder_height_tape_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape, ground to withers"}
+  chest_to_rump_length_tape_m: {value: 0.58, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape, front of chest to back of rump"}
+  upper_arm_length_tape_m: {value: 0.19, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape"}
+  forearm_length_tape_m: {value: 0.24, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape"}
+  thigh_length_tape_m: {value: 0.21, unit: m, provenance: measured, confidence: 0.4, inputs: [tape], note: "tape; knee landmark of the guide was misplaced: unreliable"}
+  shank_length_tape_m: {value: 0.18, unit: m, provenance: measured, confidence: 0.4, inputs: [tape], note: "tape; knee landmark of the guide was misplaced: unreliable"}
+# The standing pose of the photo, side on: [forward_m, height_m] of each landmark, forward from the hind paw contact.
+standing_landmarks:
+  withers: {value: [0.528, 0.588], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  shoulder_joint: {value: [0.594, 0.422], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  elbow: {value: [0.511, 0.285], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  wrist: {value: [0.531, 0.1], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  front_paw_contact: {value: [0.58, 0.0], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  hip_joint: {value: [0.018, 0.463], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  knee: {value: [0.115, 0.31], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  hock: {value: [-0.04, 0.146], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  hind_paw_contact: {value: [0.0, 0.0], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  front_of_chest: {value: [0.632, 0.407], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  back_of_rump: {value: [-0.051, 0.409], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  tail_base: {value: [-0.034, 0.496], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  base_of_skull: {value: [0.673, 0.691], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
+  nose: {value: [0.884, 0.612], unit: m, provenance: measured, confidence: 0.8, inputs: [photo]}
 mass_kg: {value: 20.0, unit: kg, provenance: measured, confidence: 0.9, note: owner's figure}
-assumptions: []
+assumptions:
+- Left and right legs take the same lengths and the same standing pose (the photo shows one side).
 unknowns: [joint torque, joint limits]
 media_rights:
   owner: Junkyard Robotics (filmed by the repository owner)
   licence: CC-BY-4.0
+  consent: The person visible in the footage is its owner and agrees to appear in the published clips (stated 11 and
+    12 December 2026). Anyone else who becomes visible must be masked in the published file.

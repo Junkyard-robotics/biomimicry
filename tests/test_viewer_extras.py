@@ -99,14 +99,14 @@ def test_parts_list_selects_without_the_3d_view(page):
 
 def test_keys_and_tour_take_over(page):
     state = "window.viewer.getState()"
-    page.evaluate("window.viewer.setState({playing: false, stage: 3, shell: 'on'})")
+    page.evaluate("window.viewer.setState({playing: false, stage: 3, model: 'solid'})")
     page.keyboard.press("Space")
     assert page.evaluate(state)["playing"] is True
     page.keyboard.press("2")
     assert page.evaluate(state)["stage"] == 2
-    for key, mode in (("h", "hidden"), ("g", "ghost"), ("e", "exploded"), ("o", "on")):
+    for key, mode in (("h", "hidden"), ("g", "ghost"), ("o", "solid")):
         page.keyboard.press(key)
-        assert page.evaluate(state)["shell"] == mode
+        assert page.evaluate(state)["model"] == mode
     assert "space" in page.inner_text("#keys")
     # the tour loops past its end, shows its chip and yields to a click, a wheel or a key;
     # the chip then stays and offers to resume

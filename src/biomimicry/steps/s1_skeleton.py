@@ -12,7 +12,13 @@ import numpy as np
 
 from biomimicry.capture import silhouette
 from biomimicry.contracts import Provenance, derived, q, weakest
-from biomimicry.contracts.models import Skeleton, SkeletonJoint, SkeletonLink, TopologyAlternative
+from biomimicry.contracts.models import (
+    Skeleton,
+    SkeletonJoint,
+    SkeletonLink,
+    SkeletonSegment,
+    TopologyAlternative,
+)
 from biomimicry.export import glb, mesh
 from biomimicry.fit import frames
 from biomimicry.fit import rotations as rot
@@ -147,6 +153,16 @@ def run(ctx: Ctx) -> None:
             measured_links[link_id] = float(d.value)
     if unit == "m":  # calibrated capture: lengths come from the cameras; measurements are compared
         measured_links = {}
+    # A measured standing pose (landmarks of a side photo with a scale) gives every bone between two
+    # of its landmarks, and the standing pose itself: the skeleton is then built from it, not from
+    # the motion data, and the data only say how large the reconstruction is.
+    standing = template.standing_pose(req.standing_landmarks) if unit != "m" else {}
+    if standing:
+        measured_links = {
+            link: float(np.linalg.norm(standing[b] - standing[a]))
+            for link, a, b in subject.bones()
+            if a in standing and b in standing
+        }
     if measured_links:
         estimated_units = {l: lengths[l] for l in measured_links}
         scale = float(np.median([v / estimated_units[l] for l, v in measured_links.items()]))
@@ -157,22 +173,44 @@ def run(ctx: Ctx) -> None:
         for link_id, value in measured_links.items():
             lengths[link_id] = value / scale
             spreads[link_id] = 0.0
-            confs[link_id] = float(
-                req.known_dimensions[f"{template.link_dimensions[link_id]}_m"].confidence or 0.9
-            )
-        rest_units = rest_pose(subject, template, root_shape, lengths)
+            known_length = req.known_dimensions.get(f"{template.link_dimensions.get(link_id)}_m")
+            confs[link_id] = float((known_length.confidence if known_length else None) or 0.8)
+        if standing:
+            origin = np.mean([standing[k] for k in subject.root.points if k in standing], axis=0)
+            root_shape = {
+                k: (standing[k] - origin) / scale if k in standing else root_shape[k]
+                for k in subject.root.points
+            }
+            rest_units = dict(root_shape)
+            for link in subject.links:
+                if link.parent is None or not (link.origin and link.tip):
+                    continue
+                if link.tip in standing and link.origin in standing:
+                    rest_units[link.tip] = (standing[link.tip] - origin) / scale
+                else:  # no landmark (a tail tip): template direction, estimated length
+                    direction = rot.unit(template.rest[link.tip] - template.rest[link.origin])
+                    rest_units[link.tip] = rest_units[link.origin] + direction * lengths[link.id]
+            source = f"standing photo: {len(measured_links)} link lengths (measured)"
+        else:
+            rest_units = rest_pose(subject, template, root_shape, lengths)
         ctx.numbers["measured_links"] = {
             l: {"measured_m": round(v, 4), "estimated_m": round(estimated_m[l], 4)}
             for l, v in measured_links.items()
         }
         ctx.notes.append(
-            "link lengths taken from hand measurements: " + ", ".join(sorted(measured_links))
-        )
+            ("standing pose and link lengths taken from the photo landmarks: " if standing
+             else "link lengths taken from hand measurements: ") + ", ".join(sorted(measured_links))
+        )  # fmt: skip
     # every other measured dimension is compared with the estimate, never used silently
     compared = {}
+    gate_rest = dict(rest_units)
+    if (
+        standing
+    ):  # landmarks the cameras do not track (chest, rump) still belong to the standing pose
+        gate_rest |= {k: (v - origin) / scale for k, v in standing.items() if k not in gate_rest}
     for k, d in known.items():
         if k != chosen and d.provenance == "measured":
-            est = dimension(rest_units, template.dimensions[k], subject.end_effectors)
+            est = dimension(gate_rest, template.dimensions[k], subject.end_effectors)
             if est:
                 compared[k] = {"measured_m": float(d.value), "estimated_m": round(est * scale, 4)}
     if compared:
@@ -245,20 +283,25 @@ def run(ctx: Ctx) -> None:
         if k in rest_m:
             j = names.index(k)
             guessed = k in inferred
+            if k in standing:
+                joints.append(SkeletonJoint(id=k, link=subject.link_of(k).id if k not in subject.root.points else subject.root.id, present=True,
+                                            rest_position_m=q(rest_m[k], "m", Provenance.measured, 0.8, inputs=["photo"],
+                                                              note="standing photo; the half-width is the template's")))  # fmt: skip
+                continue
             joints.append(SkeletonJoint(id=k, link=subject.link_of(k).id if k not in subject.root.points else subject.root.id, present=True,
                                         rest_position_m=q(rest_m[k], "m", weakest(Provenance.inferred, len_prov) if guessed else len_prov,
                                                           float(np.mean(conf[:, j])), inputs=views,
                                                           note="not marked by the detector: placed from the trunk frame and a constant bone length" if guessed else None)))  # fmt: skip
         else:
             joints.append(SkeletonJoint(id=k, link=template.link_of(k).id if k not in template.root.points else template.root.id, present=False,
-                                        rest_position_m=q(None, "m", Provenance.inferred, None, note="no view provides this keypoint")))  # fmt: skip
+                                        rest_position_m=q(None, "m", weakest(Provenance.inferred, data_prov), None, note="no view provides this keypoint")))  # fmt: skip
     links = []
     for link in subject.links:
         has_len = link.id in lengths
         links.append(SkeletonLink(
             id=link.id, parent=link.parent, origin=link.origin, tip=link.tip, points=list(link.points), joint=link.joint,
             expected_type=link.expected, merged_from=list(link.merged_from),
-            length_m=(q(measured_links[link.id], "m", Provenance.measured, confs[link.id], note="hand measurement")
+            length_m=(q(measured_links[link.id], "m", Provenance.measured, confs[link.id], note="standing photo" if standing else "hand measurement")
                       if link.id in measured_links
                       else q(lengths[link.id] * scale, "m", len_prov, confs[link.id], inputs=views, spread=spreads[link.id] * scale)) if has_len else None,
             radius_m=radii[link.id],
@@ -275,6 +318,11 @@ def run(ctx: Ctx) -> None:
         scale=q(scale, "m per unit" if unit != "m" else "ratio", scale_prov, scale_conf), scale_source=source,
         reference_length_m=q(L_ref, "m", len_prov, float(np.mean([confs[l] for l in confs])) if confs else 0.0, inputs=views),
         joints=joints, links=links, absent=list(subject.absent), symmetry=symmetry,
+        segments=[SkeletonSegment(id=seg["id"], link=seg["link"], between=list(seg["between"]),
+                                  length_m=q(float(np.linalg.norm(rest_m[seg["between"][0]] - rest_m[seg["between"][1]])), "m",
+                                             Provenance.measured if standing else len_prov, 0.8 if standing else 0.5))
+                  for seg in template.segments if all(k in rest_m for k in seg["between"])],
+        rest_source="standing photo (measured)" if standing else None,
         alternatives=[TopologyAlternative(**a) for a in template.alternatives],
     )  # fmt: skip
     ctx.write_model("skeleton", sk)
@@ -306,6 +354,20 @@ def run(ctx: Ctx) -> None:
     unaccounted = [k for k in template.keypoints if k not in rest_m and k not in subject.absent]
     ctx.gate("joints_accounted", "All template joints present or explicitly marked absent", not unaccounted, blocking=True,
              value=len(rest_m), detail=(f"absent: {list(subject.absent)}" if subject.absent else None))  # fmt: skip
+    if standing:
+        checks = {}
+        for name in template.standing_gate:
+            known_value = req.known_dimensions.get(f"{name}_m")
+            built = dimension(gate_rest, template.dimensions[name], subject.end_effectors)
+            if known_value is not None and known_value.value and built:
+                checks[name] = {"photo_m": float(known_value.value), "skeleton_m": round(built * scale, 4),
+                                "difference": round(abs(built * scale / float(known_value.value) - 1), 4)}  # fmt: skip
+        worst_check = max((c["difference"] for c in checks.values()), default=None)
+        limit = float(p["standing_tolerance"])
+        ctx.gate("standing_pose", "Standing skeleton against the photo (shoulder height, hip height, body length)",
+                 worst_check is not None and len(checks) == len(template.standing_gate) and worst_check <= limit,
+                 value=worst_check, threshold=f"<= {limit}", blocking=True, detail=f"{checks}")  # fmt: skip
+        ctx.numbers["standing_pose"] = checks
     tol = float(p["symmetry_tolerance"])
     ctx.gate(
         "bone_symmetry",

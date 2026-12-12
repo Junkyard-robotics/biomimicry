@@ -10,33 +10,40 @@ from biomimicry.viewer.bundle import headless_page
 
 SIZE = (1440, 900)
 SHOTS = [
+    ("stage1_skeleton", {"stage": 1, "layers": {"skeleton": True, "body": False}}),
+    ("stage1_body", {"stage": 1, "layers": {"body": True, "skeleton": True}}),
+    ("stage2_skeleton", {"stage": 2, "layers": {"skeleton": True, "body": False}}),
     (
-        "stage1_shell_on",
-        {
-            "stage": 1,
-            "shell": "on",
-            "layers": {"shell": True, "skeleton": False, "body": False, "kinematic": False},
-        },
-    ),
-    ("stage1_body", {"stage": 1, "shell": "hidden", "layers": {"body": True, "skeleton": True}}),
-    (
-        "stage2_skeleton",
-        {"stage": 2, "shell": "ghost", "layers": {"shell": True, "skeleton": True, "body": False}},
-    ),
-    (
-        "stage3_shell_on",
+        "stage3_model",
         {
             "stage": 3,
-            "shell": "on",
-            "layers": {"shell": True, "skeleton": False, "kinematic": False},
-        },
-    ),
-    (
-        "stage3_shell_hidden",
-        {
-            "stage": 3,
-            "shell": "hidden",
+            "model": "solid",
             "layers": {
+                "model": True,
+                "skeleton": False,
+                "kinematic": True,
+                "axes": False,
+                "ranges": False,
+            },
+        },
+    ),
+    (
+        "stage3_model_side",
+        {
+            "stage": 3,
+            "model": "solid",
+            "orbit": {"az": 1.5708, "el": 0.04},
+            "layers": {"model": True, "kinematic": True, "axes": False, "ranges": True},
+        },
+    ),
+    (
+        "stage3_model_ghost",
+        {
+            "stage": 3,
+            "model": "ghost",
+            "orbit": {"az": 2.2, "el": 0.22},
+            "layers": {
+                "model": True,
                 "skeleton": True,
                 "kinematic": True,
                 "axes": True,
@@ -47,30 +54,17 @@ SHOTS = [
         },
     ),
     (
-        "stage3_shell_ghost",
-        {
-            "stage": 3,
-            "shell": "ghost",
-            "layers": {"shell": True, "skeleton": True, "kinematic": True},
-        },
-    ),
-    (
-        "stage3_shell_exploded",
-        {
-            "stage": 3,
-            "shell": "exploded",
-            "explode": 0.7,
-            "layers": {"shell": True, "skeleton": True, "kinematic": False},
-        },
+        "stage3_model_hidden",
+        {"stage": 3, "model": "hidden", "layers": {"skeleton": True, "kinematic": True}},
     ),
     (
         "stage3_compare_2",
         {
             "stage": 3,
-            "shell": "ghost",
+            "model": "solid",
             "compare": True,
             "compareStage": 2,
-            "layers": {"shell": True, "skeleton": True, "kinematic": True},
+            "layers": {"model": True, "skeleton": True, "kinematic": True},
         },
     ),
 ]
@@ -137,7 +131,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             page.screenshot(path=str(path))
             artefacts.append(str(path))
         page.evaluate(
-            "window.viewer.setState({compare:false, stage: document.querySelector('#stages button[data-stage=\"3\"]').disabled ? 1 : 3, shell:'on', explode:0})"
+            "window.viewer.setState({compare:false, stage: document.querySelector('#stages button[data-stage=\"3\"]').disabled ? 1 : 3, model:'solid'})"
         )
         # every number on a panel equals the value in the project files
         wrong, seen, unbadged = [], 0, 0
@@ -146,7 +140,6 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             [(None, None)]
             + [("joint", j) for j in ids["joints"]]
             + [("link", l) for l in ids["links"]]
-            + [("cover", c) for c in ids["covers"][:6]]
             + [("keypoint", k) for k in ids["keypoints"][:4]]
         )
         for kind, ident in targets:
@@ -168,7 +161,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
                     or off > 0.5 * 10 ** -int(r["digits"]) + 1e-9
                 ):
                     wrong.append(f"{r['src']}: page shows {r['text']}, file holds {value}")
-            if kind in ("joint", "link", "cover", "keypoint"):
+            if kind in ("joint", "link", "keypoint"):
                 unbadged += int(
                     page.evaluate("document.querySelectorAll('#selection .badge').length") == 0
                 )
@@ -196,10 +189,10 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             tile_badges.count("synthetic") == len(synthetic_views),
             f"{len(synthetic_views)} synthetic views, {tile_badges.count('synthetic')} marked on the page",
         )
-        # shell modes and exploding change nothing in the project
-        for mode in ("hidden", "ghost", "exploded", "on"):
+        # drawing modes change nothing in the project
+        for mode in ("hidden", "ghost", "solid"):
             page.evaluate(
-                "m => window.viewer.setState({shell: m, explode: m === 'exploded' ? 1 : 0, isolate: m === 'ghost'})",
+                "m => window.viewer.setState({model: m, isolate: m === 'ghost'})",
                 mode,
             )
         page.evaluate("window.viewer.setState({orbit: {az: 1.0, el: 0.5}})")
@@ -209,6 +202,7 @@ def run(project: Project, page_path: Path, shots_dir: Path) -> dict[str, Any]:
             before,
         )
         _dof_lock(project, page, before, shots_dir, artefacts, add)
+        _model_drawn(project, page, add)
         # the tour runs to the end
         duration = float(page.evaluate("window.viewer.tourDuration"))
         for t in [duration * i / 12 for i in range(13)]:
@@ -256,7 +250,7 @@ def _dof_lock(project: Project, page, before: str, shots_dir: Path, artefacts: l
         locked,
     )
     path = shots_dir / "stage3_dof_lock.png"
-    page.evaluate("window.viewer.setState({phase: 0.6, shell: 'ghost'})")
+    page.evaluate("window.viewer.setState({phase: 0.6, model: 'ghost'})")
     page.evaluate("document.querySelector('[data-lock]').scrollIntoView({block: 'center'})")
     page.wait_for_timeout(250)
     page.screenshot(path=str(path))
@@ -271,7 +265,7 @@ def _dof_lock(project: Project, page, before: str, shots_dir: Path, artefacts: l
         abs(after[locked] - free[2][locked]) < 1e-9
     )
     unchanged = project.hash() == before and page.evaluate("window.viewer.hash") == before
-    page.evaluate("window.viewer.setState({selected: null, shell: 'on'})")
+    page.evaluate("window.viewer.setState({selected: null, model: 'solid'})")
     ok = (
         list(stated) == [locked]
         and marked
@@ -287,6 +281,35 @@ def _dof_lock(project: Project, page, before: str, shots_dir: Path, artefacts: l
         f"{locked} held within {drift:.2g} deg over {len(phases)} phases while {other} moved {moved:.1f} deg"
         f" as fitted (difference {same:.2g}); shown on the panel: {marked}; released: {released};"
         f" hash unchanged: {unchanged}",
+    )
+
+
+def _model_drawn(project: Project, page, add) -> None:
+    """The drawing is the model: every bar is as long as its link, every bearing lies on a fitted axis."""
+    path = project.path("kinematic_graph.json")
+    if not path.exists():
+        add("model_drawn", True, "not applicable: this project has no kinematic model to draw")
+        return
+    graph = io.read_json(path)
+    drawn = page.evaluate("window.viewer.drawn()")
+    lengths = {l["id"]: l["length_m"] for l in graph["links"] if l["length_m"] is not None}
+    bars = {b["link"]: b["length_m"] for b in drawn["bars"] if b["link"] in lengths}
+    worst = max((abs(bars.get(k, 0.0) - v) for k, v in lengths.items()), default=0.0)
+    axes = {c["id"]: c["axis_child"] for j in graph["joints"] for c in j["coordinates"]}
+    shown = {b["coordinate"]: b["axis_child"] for b in drawn["bearings"]}
+    off = max(
+        (
+            abs(a - b)
+            for k, v in axes.items()
+            for a, b in zip(v, shown.get(k, [9, 9, 9]), strict=True)
+        ),
+        default=0.0,
+    )
+    add(
+        "model_drawn",
+        set(bars) == set(lengths) and worst < 1e-5 and set(shown) == set(axes) and off < 1e-9,
+        f"{len(bars)} bars within {worst:.1g} m of the link lengths in the file, "
+        f"{len(shown)} bearings on the {len(axes)} fitted axes",
     )
 
 
