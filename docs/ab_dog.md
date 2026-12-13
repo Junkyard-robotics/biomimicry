@@ -48,6 +48,9 @@ Looked at the eight-phase sheet and at frames of the film, against the clip.
 
 ## Recommendation
 
+> Owner's verdict, 13 December 2026: A is the best; B is second and does not keep good contact with the
+> ground; v1.1 is wrong. A is kept.
+
 **Keep A. B is not adopted.** The rule is: adopt B if it looks at least as good as A and its reprojection
 onto the detected keypoints is not worse. B's reprojection is worse (0.069 against 0.051) and it looks
 worse from the front and from the top (a heading swing the clip does not show).

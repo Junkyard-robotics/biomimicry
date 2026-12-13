@@ -1,5 +1,6 @@
 looked_on: '2026-12-12'
-looked_by: coding agent (Claude), to be confirmed by the owner
+looked_by: coding agent (Claude) on 12 December; confirmed by the owner on 13 December (current method best,
+  MoCapAnything second with poor ground contact, v1.1 wrong; the published page looks good)
 compared_with: [v1.1 published walk (main at a24ca9a), source clip sequence_3_pass01_side_right.mp4]
 renders: [docs/review/look/dog_A_B_v11.mp4, docs/review/look/dog_A_B_v11.jpg]
 verdict: not_worse

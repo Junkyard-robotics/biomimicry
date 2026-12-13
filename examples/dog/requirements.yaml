@@ -32,6 +32,7 @@ known_dimensions:
   base_of_skull_height_m: {value: 0.691, unit: m, provenance: measured, confidence: 0.8, spread: 0.016, inputs: [photo], note: "photo, above the ground"}
   shoulder_height_tape_m: {value: 0.63, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape, ground to withers"}
   chest_to_rump_length_tape_m: {value: 0.58, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape, front of chest to back of rump"}
+  back_length_tape_m: {value: 0.68, unit: m, provenance: measured, confidence: 0.5, inputs: [tape], note: "owner, 13 December: withers to tail base; 19 % over the photo (0.57), not yet reconciled, not used"}
   upper_arm_length_tape_m: {value: 0.19, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape"}
   forearm_length_tape_m: {value: 0.24, unit: m, provenance: measured, confidence: 0.7, inputs: [tape], note: "tape"}
   thigh_length_tape_m: {value: 0.21, unit: m, provenance: measured, confidence: 0.4, inputs: [tape], note: "tape; knee landmark of the guide was misplaced: unreliable"}
