@@ -1,8 +1,10 @@
 schema_version: '1.0'
 name: dog
 title: Dog walking (flagship, filmed)
-description: 'Work in progress. A dog filmed crossing in front of a fixed phone at floor level, both sides: one
-  walking pass and four fragments shorter than a stride. The skeleton comes from a standing photo with a tape.'
+description: 'Work in progress. One complete gait cycle of one side so far: a single walking pass, right side to
+  a phone standing on the floor (1.2 s). The other passes of the recording are shorter than a stride or hide the
+  legs, and the left side gave nothing usable; new footage filmed from farther away is needed. The skeleton comes
+  from a standing photo with a tape.'
 subject_class: quadruped_landmarks
 detector: auto
 primary: a
@@ -10,7 +12,7 @@ capture_sets:
 - id: a
   mode: A
   calibration: null
-  title: Both sides, short passes pooled
+  title: One cycle, right side
 clip_inputs:
   WhatsApp Video 2026-12-11 at 3.08.07 PM.mp4:
     sequence: sequence_1
