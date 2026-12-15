@@ -1,14 +1,14 @@
-Junkyard data, documentation and renders are licensed under the
+Junkyard Biomimicry data, documentation and renders are licensed under the
 Creative Commons Attribution 4.0 International license (CC BY 4.0).
 
-This covers: part records (parts/), Atlas records (atlas/), vocabularies
-(vocab/), brick manifests and READMEs (bricks/**/brick.yaml, README.md),
-documentation (docs/, skill/), generated schemas and catalog outputs, and
-rendered images and models. Source code is licensed separately under
-Apache-2.0 (see LICENSE). Third-party files keep their original license,
-recorded in each brick's provenance.
+This covers: example inputs and records (examples/), schemas (schemas/),
+documentation (docs/, skill/, README.md), generated project outputs and
+showcase pages, and rendered images and models. Source code is licensed
+separately under Apache-2.0 (see LICENSE). Third-party files keep their
+original license, recorded in NOTICE, docs/licences.md and
+docs/rights_register.md.
 
-Attribution: "Junkyard contributors, https://github.com/suchipizza/Junkyard"
+Attribution: "Junkyard contributors, https://github.com/Junkyard-robotics/biomimicry"
 
 -----------------------------------------------------------------------
 

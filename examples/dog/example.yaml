@@ -10,7 +10,7 @@ detector: auto
 primary: a
 capture_sets:
 - id: a
-  mode: A
+  mode: C  # walking passes always run unsynchronised (s0_requirements)
   calibration: null
   title: One cycle, right side
 clip_inputs:
