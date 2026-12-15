@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Junkyard Biomimicry"
+abstract: "From videos of a moving subject to a queryable kinematic model and an interactive showcase."
+type: software
+authors:
+  - name: "Junkyard contributors"
+version: "1.0.0.dev0"
+license: Apache-2.0
+repository-code: "https://github.com/Junkyard-robotics/biomimicry"
+url: "https://junkyard-robotics.github.io/biomimicry/"
+keywords:
+  - robotics
+  - kinematics
+  - biomimicry
+  - motion-capture
+  - gait
